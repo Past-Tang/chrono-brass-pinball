@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chrono-Brass: The Grand Observatory — Pinball</title>
+  <link rel="stylesheet" href="./styles/cabinet.css">
+</head>
+<body>
+  <div id="cabinet-shell">
+    <aside class="backglass-wing wing-left" aria-label="Observatory Mission & Rules">
+      <header class="plaque-header">
+        <div class="brass-rivets"><span></span><span></span></div>
+        <p class="plaque-kicker">HOROLOGICAL PINBALL MACHINE NO. 7</p>
+        <h1 class="plaque-title">CHRONO-BRASS</h1>
+        <p class="plaque-subtitle">THE GRAND OBSERVATORY</p>
+      </header>
+
+      <section class="panel-card" aria-label="Observatory Missions">
+        <h2 class="panel-heading">CELESTIAL MISSIONS</h2>
+        <ul class="mission-list" id="mission-list">
+          <li class="mission-item" id="mission-drop">
+            <span class="lamp" id="lamp-drop"></span>
+            <div>
+              <strong>I. CHRONO DROP BANK</strong>
+              <small>Clear targets I-II-III to light Vault Lock</small>
+            </div>
+          </li>
+          <li class="mission-item" id="mission-lock">
+            <span class="lamp" id="lamp-lock"></span>
+            <div>
+              <strong>II. ORRERY VAULT LOCK</strong>
+              <small>Shoot center Vault to lock 2 spheres</small>
+            </div>
+          </li>
+          <li class="mission-item" id="mission-multiball">
+            <span class="lamp" id="lamp-multiball"></span>
+            <div>
+              <strong>III. GRAND ALIGNMENT</strong>
+              <small>3-Ball Multiball &amp; 2X Eclipse Jackpots</small>
+            </div>
+          </li>
+          <li class="mission-item" id="mission-ramp">
+            <span class="lamp" id="lamp-ramp"></span>
+            <div>
+              <strong>IV. ECLIPSE WIREFORM</strong>
+              <small>Chain left ramp &amp; Comet Orbit combos</small>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel-card" aria-label="Playfield Multipliers">
+        <h2 class="panel-heading">BONUS MULTIPLIER (S-U-N)</h2>
+        <div class="mult-row" id="mult-lamps">
+          <span class="mult-pill active" data-mult="1">1X</span>
+          <span class="mult-pill" data-mult="2">2X</span>
+          <span class="mult-pill" data-mult="3">3X</span>
+          <span class="mult-pill" data-mult="4">4X</span>
+          <span class="mult-pill" data-mult="5">5X</span>
+          <span class="mult-pill" data-mult="8">8X</span>
+        </div>
+        <div class="status-lamps">
+          <span class="status-badge" id="badge-ballsave">TIMEWARDEN SAVE</span>
+          <span class="status-badge" id="badge-skill">SKILL SHOT LIT</span>
+        </div>
+      </section>
+
+      <section class="panel-card controls-card" aria-label="Controls">
+        <h2 class="panel-heading">CABINET CONTROLS</h2>
+        <div class="control-grid">
+          <div><kbd>Z</kbd> / <kbd>&larr;</kbd> <span>Left Flipper</span></div>
+          <div><kbd>/</kbd> / <kbd>&rarr;</kbd> <span>Right Flipper</span></div>
+          <div><kbd>SPACE</kbd> / <kbd>&darr;</kbd> <span>Pull &amp; Launch</span></div>
+          <div><kbd>SHIFT</kbd> / <kbd>W</kbd> <span>Nudge Table</span></div>
+          <div><kbd>P</kbd> <span>Pause</span></div>
+          <div><kbd>R</kbd> <span>New Game</span></div>
+        </div>
+      </section>
+    </aside>
+
+    <main class="playfield-cabinet" aria-label="Pinball Table">
+      <div class="cabinet-bezel">
+        <canvas id="playfield" width="560" height="800" aria-label="Chrono-Brass Pinball Playfield"></canvas>
+
+        <div id="overlay-title" class="table-overlay">
+          <div class="overlay-card">
+            <p class="overlay-eyebrow">INSERT BRASS TOKEN</p>
+            <h2>THE GRAND OBSERVATORY</h2>
+            <p class="overlay-copy">
+              Plunge into the flashing <strong>S-U-N</strong> lane for a 25,000 Skill Shot.
+              Clear the <strong>I-II-III</strong> drop bank, lock spheres in the <strong>Orrery Vault</strong>,
+              and ride the elevated <strong>Eclipse Ramp</strong> for 3-Ball Multiball!
+            </p>
+            <button id="btn-start" class="brass-btn" type="button">LAUNCH GAME (SPACE)</button>
+          </div>
+        </div>
+
+        <div id="overlay-gameover" class="table-overlay hidden">
+          <div class="overlay-card">
+            <p class="overlay-eyebrow">OBSERVATORY LOG COMPLETE</p>
+            <h2 id="gameover-heading">FINAL TALLY</h2>
+            <p class="final-score" id="final-score-value">000,000</p>
+            <p class="overlay-stats" id="gameover-stats">Ramps: 0 &bull; Orbit Loops: 0 &bull; Best Combo: 0x</p>
+            <button id="btn-restart" class="brass-btn" type="button">PLAY AGAIN (R)</button>
+          </div>
+        </div>
+
+        <div id="overlay-pause" class="table-overlay hidden">
+          <div class="overlay-card compact">
+            <p class="overlay-eyebrow">ESCAPEMENT LOCKED</p>
+            <h2>PAUSED</h2>
+            <button id="btn-resume" class="brass-btn" type="button">RESUME (P)</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="backglass-wing wing-right" aria-label="Scoreboard & Telemetry">
+      <section class="score-bezel">
+        <div class="score-label-row">
+          <span>CHRONO SCORE</span>
+          <span id="combo-chip" class="combo-chip">COMBO 1X</span>
+        </div>
+        <div id="score-readout" class="odometer-display">000,000</div>
+        <div class="sub-readouts">
+          <div>
+            <span class="sub-label">HIGH RECORD</span>
+            <strong id="best-readout">050,000</strong>
+          </div>
+          <div>
+            <span class="sub-label">BONUS BANK</span>
+            <strong id="bonus-readout">0,000</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" aria-label="Ball Trough & Locks">
+        <div class="ball-header">
+          <h2 class="panel-heading">SPHERE TROUGH</h2>
+          <span id="ball-number" class="ball-pill">BALL 1 / 3</span>
+        </div>
+        <div class="trough-rack" id="trough-rack" aria-hidden="true">
+          <span class="steel-orb active"></span>
+          <span class="steel-orb ready"></span>
+          <span class="steel-orb ready"></span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="stat-box">
+            <span>VAULT LOCKS</span>
+            <strong id="lock-readout">0 / 2</strong>
+          </div>
+          <div class="stat-box">
+            <span>RAMPS HIT</span>
+            <strong id="ramp-readout">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>SPINNER</span>
+            <strong id="spinner-readout">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>TILT METER</span>
+            <strong id="tilt-readout">STABLE</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card feed-card" aria-label="Observatory Callouts">
+        <h2 class="panel-heading">OBSERVATORY TELEGRAPH</h2>
+        <div id="callout-banner" class="callout-banner">PULL PLUNGER TO LAUNCH SPHERE</div>
+        <ul id="event-feed" class="event-feed">
+          <li>Cabinet warmed &bull; 3 spheres racked</li>
+        </ul>
+      </section>
+
+      <div class="action-bar">
+        <button id="btn-mute" class="brass-btn secondary" type="button">SOUND: ON (M)</button>
+        <button id="btn-pause" class="brass-btn secondary" type="button">PAUSE (P)</button>
+        <button id="btn-new" class="brass-btn secondary" type="button">RESET (R)</button>
+      </div>
+    </aside>
+  </div>
+
+  <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
