@@ -1,103 +1,94 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chrono-Brass: Solaris Orrery — Pinball</title>
-  <link rel="stylesheet" href="./styles/cabinet.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chrono-Brass: Solaris Orrery 3D Pinball</title>
+  <link rel="stylesheet" href="./styles/cabinet.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div id="arcade-stage">
-    <main class="playfield-stage" aria-label="Chrono-Brass Pinball Table">
-      <div class="playfield-frame">
-        <canvas id="playfield" width="860" height="800" aria-label="Chrono-Brass Solaris Orrery Pinball Playfield"></canvas>
+  <div id="arcade-shell">
+    <canvas id="pinball-canvas" aria-label="Chrono-Brass Solaris Orrery 3D Pinball Table"></canvas>
 
-        <div id="overlay-title" class="table-banner-wrap">
-          <div class="brass-plaque">
-            <p class="plaque-kicker">HOROLOGICAL WIDEBODY PINBALL</p>
-            <h1 class="plaque-title">SOLARIS ORRERY</h1>
-            <p class="plaque-sub">3 Flippers &bull; Dual Elevated Ramps &bull; 3-Ball Grand Alignment</p>
-            <button id="btn-start" class="launch-btn" type="button">PLAY TABLE (SPACE)</button>
+    <!-- Compact Backglass Amber Plasma DMD Bar -->
+    <header id="dmd-bezel" role="banner">
+      <div class="dmd-screen">
+        <div class="dmd-col dmd-score-col">
+          <div class="dmd-label">SCORE</div>
+          <div id="dmd-score" class="dmd-digits">0</div>
+          <div id="dmd-hi" class="dmd-hi">HI 185,000</div>
+        </div>
+
+        <div class="dmd-col dmd-center-col">
+          <div id="dmd-callout-main" class="dmd-callout-main">SOLARIS ORRERY 3D</div>
+          <div id="dmd-callout-sub" class="dmd-callout-sub">HOLD SPACE TO LAUNCH · AIM LIT LANE</div>
+          <div class="dmd-progress-row">
+            <div id="dmd-solaris" class="dmd-solaris"></div>
+            <div class="dmd-locks">
+              <span class="lock-caption">LOCK</span>
+              <span id="dmd-lock-1" class="lock-orb">1</span>
+              <span id="dmd-lock-2" class="lock-orb">2</span>
+            </div>
           </div>
         </div>
 
-        <div id="overlay-gameover" class="table-banner-wrap hidden">
-          <div class="brass-plaque gameover-plaque">
-            <p class="plaque-kicker">OBSERVATORY FINAL TALLY</p>
-            <p class="final-score" id="final-score-value">000,000</p>
-            <p class="record-badge" id="gameover-record">HIGH RECORD: 150,000</p>
-            <p class="tally-stats" id="gameover-stats">RAMPS: 0 &bull; ORBITS: 0 &bull; BEST COMBO: 1X</p>
-            <button id="btn-restart" class="launch-btn" type="button">PLAY AGAIN (SPACE / R)</button>
+        <div class="dmd-col dmd-status-col">
+          <div class="dmd-top-meta">
+            <span id="dmd-ball" class="dmd-ball">BALL 1/3</span>
+            <span id="dmd-mult" class="dmd-mult">1X</span>
           </div>
-        </div>
-
-        <div id="overlay-pause" class="table-banner-wrap hidden">
-          <div class="brass-plaque compact">
-            <p class="plaque-kicker">ESCAPEMENT LOCKED</p>
-            <h2 class="plaque-title">PAUSED</h2>
-            <button id="btn-resume" class="launch-btn" type="button">RESUME (P)</button>
+          <div id="dmd-surge" class="dmd-chip">LOCK LIT</div>
+          <div class="dmd-btn-row">
+            <button id="btn-rules" class="brass-btn" type="button" title="Rules & Shot Map (H)">RULES</button>
+            <button id="btn-mute" class="brass-btn" type="button" title="Toggle Sound (M)">SFX</button>
+            <button id="btn-reset" class="brass-btn" type="button" title="New Game (R)">RESET</button>
           </div>
         </div>
       </div>
-    </main>
+    </header>
 
-    <aside class="backbox-console" aria-label="Illuminated Backglass and Dot-Matrix Scoreboard">
-      <section class="backglass-bezel" aria-label="Solaris Orrery Backglass">
-        <canvas id="backglass-art" width="376" height="214" aria-label="Chrono-Brass Illuminated Backglass Art"></canvas>
-      </section>
-
-      <section class="dmd-bezel" aria-label="Dot-Matrix Score Display">
-        <canvas id="dmd-canvas" width="376" height="162" aria-label="Amber Dot-Matrix Scoreboard"></canvas>
-      </section>
-
-      <section class="hardware-deck" aria-label="Mission Lamps and Telemetry">
-        <div class="lamp-grid">
-          <div class="hw-lamp" id="lamp-drop"><span class="jewel"></span><strong>DROP BANK</strong></div>
-          <div class="hw-lamp" id="lamp-lock"><span class="jewel"></span><strong>VAULT LOCK</strong></div>
-          <div class="hw-lamp" id="lamp-multiball"><span class="jewel"></span><strong>MULTIBALL 2X</strong></div>
-          <div class="hw-lamp" id="lamp-ramp"><span class="jewel"></span><strong>RAMP COMBO</strong></div>
-          <div class="hw-lamp" id="lamp-kickback"><span class="jewel"></span><strong>KICKBACK</strong></div>
-          <div class="hw-lamp" id="lamp-save"><span class="jewel"></span><strong>BALL SAVE</strong></div>
-        </div>
-
-        <div class="trough-strip">
-          <div class="trough-meta">
-            <span class="deck-label">SPHERE TROUGH</span>
-            <strong id="ball-number" class="ball-tag">BALL 1 / 3</strong>
-          </div>
-          <div class="trough-rack" id="trough-rack" aria-hidden="true">
-            <span class="steel-orb active"></span>
-            <span class="steel-orb ready"></span>
-            <span class="steel-orb ready"></span>
-          </div>
-        </div>
-
-        <div class="meter-grid">
-          <div class="meter-cell"><span>HIGH</span><strong id="best-readout">150,000</strong></div>
-          <div class="meter-cell"><span>BONUS</span><strong id="bonus-readout">0 &times;1</strong></div>
-          <div class="meter-cell"><span>RAMPS</span><strong id="ramp-readout">0</strong></div>
-          <div class="meter-cell"><span>ORBITS</span><strong id="orbit-readout">0</strong></div>
-          <div class="meter-cell"><span>LOCKS</span><strong id="lock-readout">0 / 2</strong></div>
-          <div class="meter-cell"><span>SPINNER</span><strong id="spinner-readout">0</strong></div>
-        </div>
-      </section>
-
-      <footer class="console-footer">
-        <div class="key-strip">
-          <span><kbd>Z</kbd><kbd>&larr;</kbd> L-Flip</span>
-          <span><kbd>/</kbd><kbd>&rarr;</kbd> R-Flip</span>
-          <span><kbd>SPACE</kbd> Launch</span>
-          <span><kbd>SHIFT</kbd> Nudge</span>
-        </div>
-        <div class="action-row">
-          <button id="btn-mute" class="hw-btn" type="button">AUDIO ON (M)</button>
-          <button id="btn-pause" class="hw-btn" type="button">PAUSE (P)</button>
-          <button id="btn-new" class="hw-btn" type="button">RESET (R)</button>
-        </div>
-      </footer>
+    <!-- Shooter Lane Analog Spring Gauge (shown only while ball awaits launch) -->
+    <aside id="plunger-hud" class="hidden" aria-label="Plunger Power">
+      <div class="plunger-caption">LAUNCH</div>
+      <div class="plunger-track">
+        <div class="plunger-skill-zone" title="Skill Shot Zone"></div>
+        <div id="plunger-fill" class="plunger-fill"></div>
+      </div>
+      <div class="plunger-hint">SPACE</div>
     </aside>
+
+    <!-- Ultra-Slim Non-Intrusive Bottom Key Strip -->
+    <footer id="control-strip">
+      <span><kbd>Z</kbd> / <kbd>←</kbd> Left Flipper</span>
+      <span><kbd>/</kbd> / <kbd>→</kbd> Right &amp; Upper</span>
+      <span><kbd>Space</kbd> / <kbd>↓</kbd> Plunger</span>
+      <span><kbd>Shift</kbd> Nudge</span>
+      <span><kbd>B</kbd> Surge/Bank</span>
+      <span><kbd>H</kbd> Rules</span>
+      <span><kbd>M</kbd> Mute</span>
+    </footer>
+
+    <!-- Translucent Brass-Framed End-of-Ball Bonus / Rules Overlay Modal -->
+    <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel">
+        <div id="modal-badge" class="modal-badge">CHRONO-BRASS OBSERVATORY</div>
+        <h2 id="modal-title" class="modal-title">SOLARIS ORRERY 3D</h2>
+        <div id="modal-body" class="modal-body"></div>
+        <div class="modal-actions">
+          <button id="modal-primary-btn" class="action-btn action-primary" type="button">PLAY</button>
+          <button id="modal-secondary-btn" class="action-btn action-secondary" type="button">RULES</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/bootstrap.js"></script>
 </body>
 </html>

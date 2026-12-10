@@ -1,282 +1,250 @@
-// Playfield geometry, physical constants, ramps, and scoring tables for Chrono-Brass: Solaris Orrery.
+/**
+ * Chrono-Brass: Solaris Orrery 3D — Widebody Pinball Table Geometry
+ * World coordinates (1:1 with Three.js): x in [-6.50..7.90], y >= 0, z in [-13.00..13.00]
+ */
 
-export const TABLE_WIDTH = 580;
-export const TABLE_HEIGHT = 860;
-export const BALL_RADIUS = 11.5;
+export const TABLE_DIMS = Object.freeze({
+  playfieldMinX: -6.50,
+  playfieldMaxX: 6.50,
+  dividerX: 6.62,
+  shooterMinX: 6.74,
+  shooterMaxX: 7.90,
+  shooterCenterX: 7.32,
+  topZ: -13.00,
+  bottomZ: 13.00,
+  drainZ: 11.60,
+  plungerRestZ: 11.35,
+  ballRadius: 0.43,
+  archCenterX: 0.70,
+  archCenterZ: -6.60,
+  archRadiusX: 7.20,
+  archRadiusZ: 6.40,
+});
 
-export const PHYSICS = {
-  gravity: 635,
-  subSteps: 10,
-  dtFrame: 1 / 60,
-  dragPerSubStep: 0.99945,
-  maxSpeed: 1920,
-  wallRestitution: 0.56,
-  postRestitution: 0.84,
-  flipperRestitution: 0.89,
-  flipperUpAngle: -0.52,
-  flipperDownAngle: 0.46,
-  upperFlipperUpAngle: -0.44,
-  upperFlipperDownAngle: 0.54,
-  flipperUpSpeed: 19.5,
-  flipperDownSpeed: 12.5,
-  bumperImpulse: 675,
-  slingshotImpulse: 590,
-  kickbackImpulseY: -1020,
-  kickbackImpulseX: 115,
-  plungerMaxImpulse: 1900,
-  plungerMinImpulse: 980,
-  nudgeImpulseX: 170,
-  nudgeImpulseY: -130,
-  tiltThreshold: 3.0,
-  tiltDecayPerSec: 0.52,
-};
+export function sampleEllipticalArc(cx, cz, rx, rz, startAngle, endAngle, segments) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) {
+    const a = startAngle + (endAngle - startAngle) * (i / segments);
+    pts.push({ x: cx + Math.cos(a) * rx, z: cz - Math.sin(a) * rz });
+  }
+  return pts;
+}
 
-export const SCORES = {
-  bumper: 1500,
-  slingshot: 750,
-  rollover: 2500,
-  rolloverBank: 18000,
-  skillShot: 30000,
-  dropTarget: 6000,
-  dropBankBonus: 25000,
-  standup: 4000,
-  spinnerTick: 1800,
-  eclipseRamp: 28000,
-  cometRamp: 32000,
-  orbitLoop: 14000,
-  vaultLock: 35000,
-  multiballStart: 60000,
-  jackpot: 75000,
-  superJackpot: 150000,
-  kickbackSave: 10000,
-  ballEndBonusBase: 3000,
-};
-
-function buildUpperDomeSegments() {
-  const cx = 290;
-  const cy = 215;
-  const rx = 266;
-  const ry = 195;
-  const count = 32;
+export function polylineToSegments(points, tag = 'wall', restitution = 0.56) {
   const segs = [];
-  for (let i = 0; i < count; i++) {
-    const a0 = Math.PI + (Math.PI * i) / count;
-    const a1 = Math.PI + (Math.PI * (i + 1)) / count;
-    segs.push({
-      x1: cx + Math.cos(a0) * rx,
-      y1: cy + Math.sin(a0) * ry,
-      x2: cx + Math.cos(a1) * rx,
-      y2: cy + Math.sin(a1) * ry,
-      kind: 'rail',
-    });
+  for (let i = 0; i < points.length - 1; i++) {
+    segs.push({ ax: points[i].x, az: points[i].z, bx: points[i + 1].x, bz: points[i + 1].z, tag, restitution });
   }
   return segs;
 }
 
-export const STATIC_WALLS = [
-  ...buildUpperDomeSegments(),
-  // Left outer wall and drain apron
-  { x1: 24, y1: 215, x2: 24, y2: 728, kind: 'rail' },
-  { x1: 24, y1: 728, x2: 202, y2: 850, kind: 'apron' },
-  // Right outer shooter wall and plunger floor
-  { x1: 556, y1: 215, x2: 556, y2: 822, kind: 'rail' },
-  { x1: 516, y1: 822, x2: 556, y2: 822, kind: 'rail' },
-  // Shooter lane divider and right drain apron
-  { x1: 516, y1: 200, x2: 516, y2: 728, kind: 'divider' },
-  { x1: 516, y1: 728, x2: 338, y2: 850, kind: 'apron' },
+export function buildRampSpline(controlPoints, samples = 96) {
+  const pts = controlPoints;
+  const n = pts.length;
+  const cr = (v0, v1, v2, v3, t, t2, t3) =>
+    0.5 * ((2 * v1) + (-v0 + v2) * t + (2 * v0 - 5 * v1 + 4 * v2 - v3) * t2 + (-v0 + 3 * v1 - 3 * v2 + v3) * t3);
+  const sampled = [];
+  const cumLen = [0];
+  let totalLength = 0;
 
-  // Top S-U-N rollover lane guides
-  { x1: 202, y1: 78, x2: 202, y2: 126, kind: 'lane-guide', radius: 5 },
-  { x1: 246, y1: 78, x2: 246, y2: 126, kind: 'lane-guide', radius: 5 },
-  { x1: 290, y1: 78, x2: 290, y2: 126, kind: 'lane-guide', radius: 5 },
-  { x1: 334, y1: 78, x2: 334, y2: 126, kind: 'lane-guide', radius: 5 },
-
-  // Upper shooter arch inner deflector toward S-U-N lanes
-  { x1: 452, y1: 174, x2: 422, y2: 114, kind: 'guide' },
-  { x1: 422, y1: 114, x2: 378, y2: 88, kind: 'guide' },
-
-  // Comet Orbit inner cheek wall
-  { x1: 412, y1: 330, x2: 422, y2: 256, kind: 'guide' },
-  { x1: 422, y1: 256, x2: 412, y2: 196, kind: 'guide' },
-
-  // Eclipse Ramp right cheek guide
-  { x1: 128, y1: 344, x2: 116, y2: 274, kind: 'guide' },
-
-  // Upper-right mini-flipper smooth feed guide
-  { x1: 514, y1: 374, x2: 494, y2: 436, kind: 'inlane' },
-
-  // Left inlane divider and tangent flipper feed rail
-  { x1: 64, y1: 580, x2: 64, y2: 678, kind: 'inlane' },
-  { x1: 64, y1: 678, x2: 170, y2: 735.5, kind: 'inlane' },
-
-  // Right inlane divider and tangent flipper feed rail
-  { x1: 476, y1: 580, x2: 476, y2: 678, kind: 'inlane' },
-  { x1: 476, y1: 678, x2: 370, y2: 735.5, kind: 'inlane' },
-
-  // Left slingshot housing back walls
-  { x1: 104, y1: 578, x2: 104, y2: 654, kind: 'sling-back' },
-  { x1: 104, y1: 654, x2: 158, y2: 678, kind: 'sling-back' },
-
-  // Right slingshot housing back walls
-  { x1: 436, y1: 578, x2: 436, y2: 654, kind: 'sling-back' },
-  { x1: 436, y1: 654, x2: 382, y2: 678, kind: 'sling-back' },
-];
-
-export const ONE_WAY_GATES = [
-  { x1: 516, y1: 112, x2: 516, y2: 200, allowNx: -1, allowNy: 0 },
-];
-
-export const SLINGSHOTS = [
-  { id: 'left', x1: 104, y1: 578, x2: 158, y2: 678, bx: 104, by: 654, nx: 0.88, ny: -0.475 },
-  { id: 'right', x1: 436, y1: 578, x2: 382, y2: 678, bx: 436, by: 654, nx: -0.88, ny: -0.475 },
-];
-
-export const FLIPPERS = [
-  { id: 'left', side: 1, x: 170, y: 744, length: 82, baseRadius: 11.5, tipRadius: 7.5, upper: false },
-  { id: 'right', side: -1, x: 370, y: 744, length: 82, baseRadius: 11.5, tipRadius: 7.5, upper: false },
-  { id: 'upper-right', side: -1, x: 494, y: 444, length: 54, baseRadius: 9, tipRadius: 6, upper: true },
-];
-
-export const POP_BUMPERS = [
-  { id: 'solis', label: 'I', name: 'SOLIS', x: 258, y: 222, radius: 23, color: '#fbbf24', glow: '#f59e0b' },
-  { id: 'veridis', label: 'II', name: 'VERIDIS', x: 352, y: 236, radius: 23, color: '#10b981', glow: '#34d399' },
-  { id: 'ignis', label: 'III', name: 'IGNIS', x: 298, y: 306, radius: 23, color: '#f43f5e', glow: '#fb7185' },
-  { id: 'aether', label: 'IV', name: 'AETHER', x: 226, y: 302, radius: 20, color: '#38bdf8', glow: '#7dd3fc' },
-];
-
-export const ROLLOVER_LANES = [
-  { id: 'S', label: 'S', x: 224, y: 102, radius: 14 },
-  { id: 'U', label: 'U', x: 268, y: 102, radius: 14 },
-  { id: 'N', label: 'N', x: 312, y: 102, radius: 14 },
-];
-
-export const DROP_TARGETS = [
-  { id: 'I', label: 'I', x1: 96, y1: 476, x2: 112, y2: 448, nx: 0.868, ny: 0.496 },
-  { id: 'II', label: 'II', x1: 118, y1: 438, x2: 134, y2: 410, nx: 0.868, ny: 0.496 },
-  { id: 'III', label: 'III', x1: 140, y1: 400, x2: 156, y2: 372, nx: 0.868, ny: 0.496 },
-];
-
-export const STANDUP_TARGETS = [
-  { id: 'sol', label: 'SOL', x1: 30, y1: 504, x2: 38, y2: 462, nx: 0.98, ny: 0.19, color: '#fbbf24' },
-  { id: 'luna', label: 'LUNA', x1: 508, y1: 530, x2: 500, y2: 488, nx: -0.98, ny: 0.19, color: '#34d399' },
-];
-
-export const VAULT_SCOOP = {
-  x: 178,
-  y: 224,
-  radius: 21,
-  ejectVx: -135,
-  ejectVy: 485,
-};
-
-export const SPINNER = {
-  x1: 422,
-  y1: 296,
-  x2: 512,
-  y2: 296,
-  cx: 467,
-  cy: 296,
-};
-
-export const ORBIT_SENSOR = {
-  x: 452,
-  y: 150,
-  radius: 30,
-};
-
-export const ECLIPSE_RAMP_TRIGGER = {
-  x: 84,
-  y: 316,
-  radius: 30,
-  minUpSpeed: 115,
-};
-
-// Positioned below ORBIT_SENSOR so fast right-lane shots enter Comet Ramp without being locked out.
-export const COMET_RAMP_TRIGGER = {
-  x: 467,
-  y: 244,
-  radius: 34,
-  minUpSpeed: 240,
-};
-
-export const SOLAR_KICKBACK = {
-  x: 44,
-  y: 688,
-  radius: 18,
-};
-
-// Elevated Left Eclipse Brass Wireform Ramp: zero self-crossing, clear of S-U-N lanes & drop bank.
-export const ECLIPSE_RAMP_SPLINE = [
-  { x: 84, y: 314, z: 2 },
-  { x: 96, y: 222, z: 18 },
-  { x: 118, y: 142, z: 32 },
-  { x: 162, y: 74, z: 42 },
-  { x: 122, y: 54, z: 44 },
-  { x: 64, y: 108, z: 40 },
-  { x: 42, y: 214, z: 34 },
-  { x: 42, y: 368, z: 24 },
-  { x: 52, y: 492, z: 12 },
-  { x: 82, y: 576, z: 2 },
-];
-
-// Elevated Right Comet Sapphire Glass Ramp: wide top arch, clear of S-U-N, upper flipper & slingshot.
-export const COMET_RAMP_SPLINE = [
-  { x: 467, y: 238, z: 2 },
-  { x: 468, y: 156, z: 22 },
-  { x: 440, y: 86, z: 38 },
-  { x: 386, y: 76, z: 42 },
-  { x: 368, y: 136, z: 38 },
-  { x: 406, y: 248, z: 30 },
-  { x: 416, y: 404, z: 20 },
-  { x: 456, y: 512, z: 10 },
-  { x: 456, y: 576, z: 2 },
-];
-
-// Shared 3D Catmull-Rom spline sampler used by both PhysicsEngine and TableRenderer.
-export function sampleCatmullRom3D(controlPts, subdivisions = 7) {
-  const out = [];
-  for (let i = 0; i < controlPts.length - 1; i++) {
-    const p0 = controlPts[Math.max(0, i - 1)];
-    const p1 = controlPts[i];
-    const p2 = controlPts[i + 1];
-    const p3 = controlPts[Math.min(controlPts.length - 1, i + 2)];
-    for (let s = 0; s < subdivisions; s++) {
-      const t = s / subdivisions;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const interp = (a, b, c, d) =>
-        0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-      out.push({
-        x: interp(p0.x, p1.x, p2.x, p3.x),
-        y: interp(p0.y, p1.y, p2.y, p3.y),
-        z: Math.max(0, interp(p0.z ?? 0, p1.z ?? 0, p2.z ?? 0, p3.z ?? 0)),
-      });
+  for (let i = 0; i <= samples; i++) {
+    const scaled = Math.max(0, Math.min(n - 1 - 1e-6, (i / samples) * (n - 1)));
+    const i1 = Math.floor(scaled);
+    const t = scaled - i1;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const p0 = pts[Math.max(0, i1 - 1)];
+    const p1 = pts[i1];
+    const p2 = pts[Math.min(n - 1, i1 + 1)];
+    const p3 = pts[Math.min(n - 1, i1 + 2)];
+    const p = {
+      x: cr(p0.x, p1.x, p2.x, p3.x, t, t2, t3),
+      y: cr(p0.y, p1.y, p2.y, p3.y, t, t2, t3),
+      z: cr(p0.z, p1.z, p2.z, p3.z, t, t2, t3),
+    };
+    sampled.push(p);
+    if (i > 0) {
+      const prev = sampled[i - 1];
+      totalLength += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
+      cumLen.push(totalLength);
     }
   }
-  out.push(controlPts[controlPts.length - 1]);
-  return out;
+
+  function sampleAtDistance(s) {
+    const c = Math.max(0, Math.min(totalLength, s));
+    let lo = 0;
+    let hi = samples;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (cumLen[mid] <= c) lo = mid;
+      else hi = mid;
+    }
+    const segLen = Math.max(1e-6, cumLen[hi] - cumLen[lo]);
+    const frac = (c - cumLen[lo]) / segLen;
+    const a = sampled[lo];
+    const b = sampled[hi];
+    return {
+      x: a.x + (b.x - a.x) * frac,
+      y: a.y + (b.y - a.y) * frac,
+      z: a.z + (b.z - a.z) * frac,
+      tx: (b.x - a.x) / segLen,
+      ty: (b.y - a.y) / segLen,
+      tz: (b.z - a.z) / segLen,
+      t: c / totalLength,
+    };
+  }
+
+  return { controlPoints, sampled, totalLength, sampleAtDistance };
 }
 
-export const POSTS = [
-  { x: 64, y: 580, radius: 6.5, color: '#fbbf24' },
-  { x: 476, y: 580, radius: 6.5, color: '#fbbf24' },
-  { x: 104, y: 578, radius: 5.5, color: '#f59e0b' },
-  { x: 436, y: 578, radius: 5.5, color: '#f59e0b' },
-  { x: 128, y: 344, radius: 6.5, color: '#e6b85c' },
-  { x: 412, y: 330, radius: 6.5, color: '#38bdf8' },
-  { x: 514, y: 374, radius: 5.5, color: '#e6b85c' },
-];
+export function createTableGeometry() {
+  const D = TABLE_DIMS;
+  const walls = [
+    ...polylineToSegments(sampleEllipticalArc(D.archCenterX, D.archCenterZ, D.archRadiusX, D.archRadiusZ, 0, Math.PI, 36), 'outer-arch', 0.52),
+    ...polylineToSegments([{ x: -6.50, z: -6.60 }, { x: -6.50, z: 9.45 }, { x: -1.85, z: 12.15 }, { x: -1.85, z: 12.90 }], 'outer-left', 0.50),
+    ...polylineToSegments([{ x: 7.90, z: -6.60 }, { x: 7.90, z: 12.25 }, { x: 6.72, z: 12.25 }], 'shooter-outer', 0.42),
+    ...polylineToSegments([{ x: 6.24, z: -7.55 }, { x: 6.56, z: -6.15 }, { x: 6.56, z: 9.45 }, { x: 1.85, z: 12.15 }, { x: 1.85, z: 12.90 }], 'shooter-divider', 0.52),
+    ...polylineToSegments([{ x: 6.74, z: 12.25 }, { x: 6.74, z: -6.20 }, { x: 6.38, z: -7.55 }], 'shooter-inner', 0.40),
+    ...polylineToSegments([{ x: 6.54, z: -1.05 }, { x: 5.45, z: 0.35 }], 'upper-feeder', 0.42),
+    ...polylineToSegments([{ x: -5.28, z: 5.20 }, { x: -5.28, z: 8.20 }, { x: -3.20, z: 9.60 }], 'left-inlane-rail', 0.46),
+    ...polylineToSegments([{ x: 5.28, z: 5.20 }, { x: 5.28, z: 8.20 }, { x: 3.20, z: 9.60 }], 'right-inlane-rail', 0.46),
+    ...[-3.30, -1.10, 1.10, 3.30].map((fx) => ({ ax: fx, az: -10.85, bx: fx, bz: -9.15, tag: 'rollover-fin', restitution: 0.55 })),
+    ...polylineToSegments(sampleEllipticalArc(-2.05, -5.00, 0.96, 0.90, 0.12, Math.PI - 0.12, 10), 'scoop-hood', 0.36),
+  ];
 
-export const BALL_SAVE_POST = {
-  x: 270,
-  y: 816,
-  radius: 9.5,
-};
+  const oneWayGates = [{ id: 'shooter-exit-gate', ax: 6.32, az: -7.45, bx: 7.86, bz: -7.55, allowNx: -0.06, allowNz: -0.998 }];
 
-export const PLUNGER = {
-  x: 536,
-  restY: 774,
-  maxPull: 60,
-  ballSpawnX: 536,
-  ballSpawnY: 758,
-};
+  const slingshots = [
+    {
+      id: 'sling-left', side: 'left',
+      points: [{ x: -3.92, z: 5.50 }, { x: -3.92, z: 7.65 }, { x: -2.52, z: 8.38 }],
+      kickerEdge: { ax: -3.92, az: 5.50, bx: -2.52, bz: 8.38 },
+      kickSpeed: 19.5,
+      passiveEdges: [{ ax: -3.92, az: 5.50, bx: -3.92, bz: 7.65 }, { ax: -3.92, az: 7.65, bx: -2.52, bz: 8.38 }],
+    },
+    {
+      id: 'sling-right', side: 'right',
+      points: [{ x: 3.92, z: 5.50 }, { x: 3.92, z: 7.65 }, { x: 2.52, z: 8.38 }],
+      kickerEdge: { ax: 2.52, az: 8.38, bx: 3.92, bz: 5.50 },
+      kickSpeed: 19.5,
+      passiveEdges: [{ ax: 3.92, az: 5.50, bx: 3.92, bz: 7.65 }, { ax: 3.92, az: 7.65, bx: 2.52, bz: 8.38 }],
+    },
+  ];
+
+  const bumpers = [
+    { id: 'bumper-ruby', label: 'RUBY', x: 1.15, z: -7.40, radius: 0.90, kickSpeed: 21.5, color: 0xff2d55, points: 1000 },
+    { id: 'bumper-amber', label: 'AMBER', x: 3.75, z: -6.15, radius: 0.90, kickSpeed: 21.5, color: 0xffaa22, points: 1000 },
+    { id: 'bumper-emerald', label: 'EMERALD', x: 1.55, z: -4.40, radius: 0.90, kickSpeed: 21.5, color: 0x18e0b5, points: 1000 },
+  ];
+
+  const posts = [
+    { x: -5.28, z: 5.20, radius: 0.14, restitution: 0.72 },
+    { x: 5.28, z: 5.20, radius: 0.14, restitution: 0.72 },
+    { x: -3.92, z: 5.50, radius: 0.14, restitution: 0.72 },
+    { x: -2.52, z: 8.38, radius: 0.15, restitution: 0.72 },
+    { x: 3.92, z: 5.50, radius: 0.14, restitution: 0.72 },
+    { x: 2.52, z: 8.38, radius: 0.15, restitution: 0.72 },
+    { x: -3.30, z: -9.15, radius: 0.16, restitution: 0.65 },
+    { x: -1.10, z: -9.15, radius: 0.16, restitution: 0.65 },
+    { x: 1.10, z: -9.15, radius: 0.16, restitution: 0.65 },
+    { x: 3.30, z: -9.15, radius: 0.16, restitution: 0.65 },
+    { x: -5.32, z: -4.25, radius: 0.16, restitution: 0.68 },
+    { x: -3.52, z: -3.90, radius: 0.18, restitution: 0.68 },
+    { x: 3.30, z: -3.75, radius: 0.18, restitution: 0.68 },
+    { x: 5.38, z: -4.15, radius: 0.16, restitution: 0.68 },
+    { x: -2.05, z: -6.15, radius: 0.32, restitution: 0.68 },
+  ];
+
+  // Unobstructed 4 Planetary Drop Targets along mid-left inner bank (clear of Left Sky-Ramp!)
+  const dropTargets = [
+    { id: 'drop-0', numeral: 'I', planet: 'MERCURY', x: -5.05, z: -0.25, angle: 1.38, halfLen: 0.44, color: 0xffc857 },
+    { id: 'drop-1', numeral: 'II', planet: 'VENUS', x: -4.88, z: 0.82, angle: 1.38, halfLen: 0.44, color: 0x38e8ff },
+    { id: 'drop-2', numeral: 'III', planet: 'MARS', x: -4.71, z: 1.89, angle: 1.38, halfLen: 0.44, color: 0xff4d6d },
+    { id: 'drop-3', numeral: 'IV', planet: 'SATURN', x: -4.54, z: 2.96, angle: 1.38, halfLen: 0.44, color: 0xc084fc },
+  ];
+
+  const flippers = [
+    { id: 'flipper-left', side: 'left', pivotX: -3.15, pivotZ: 9.65, length: 2.45, baseRadius: 0.28, tipRadius: 0.17, restAngle: 0.44, upAngle: -0.50, upSpeed: 28.0, downSpeed: 19.0 },
+    { id: 'flipper-right', side: 'right', pivotX: 3.15, pivotZ: 9.65, length: 2.45, baseRadius: 0.28, tipRadius: 0.17, restAngle: Math.PI - 0.44, upAngle: Math.PI + 0.50, upSpeed: 28.0, downSpeed: 19.0 },
+    { id: 'flipper-upper', side: 'right', pivotX: 5.35, pivotZ: 0.45, length: 1.82, baseRadius: 0.23, tipRadius: 0.14, restAngle: Math.PI - 0.56, upAngle: Math.PI + 0.42, upSpeed: 30.0, downSpeed: 20.0 },
+  ];
+
+  const rollovers = [
+    { id: 'roll-S', letter: 'S', group: 'top', x: -2.20, z: -10.00, radius: 0.58 },
+    { id: 'roll-O', letter: 'O', group: 'top', x: 0.00, z: -10.10, radius: 0.58 },
+    { id: 'roll-L', letter: 'L', group: 'top', x: 2.20, z: -10.00, radius: 0.58 },
+    { id: 'lane-left-out', letter: 'K', group: 'outlane', x: -5.88, z: 6.80, radius: 0.48 },
+    { id: 'lane-left-in', letter: 'L', group: 'inlane', x: -4.60, z: 6.80, radius: 0.48 },
+    { id: 'lane-right-in', letter: 'R', group: 'inlane', x: 4.60, z: 6.80, radius: 0.48 },
+    { id: 'lane-right-out', letter: 'X', group: 'outlane', x: 5.88, z: 6.80, radius: 0.48 },
+  ];
+
+  const kickback = { id: 'solar-kickback', x: -5.88, z: 8.15, radius: 0.52, kickVx: 1.8, kickVz: -27.5 };
+  const spinner = { id: 'orbit-spinner', x: -5.95, z: -3.10, halfWidth: 0.55 };
+  const lockScoop = { id: 'orrery-lock-scoop', x: -2.05, z: -4.85, captureRadius: 0.74, ejectVx: 4.6, ejectVz: 13.5, orreryCenter: { x: -2.05, y: 2.15, z: -5.55 } };
+
+  // Dual Elevated Illuminated Transparent Glass + Brass-Rail Sky-Ramps (sweeping cleanly inside the arch!)
+  const leftRampSpline = buildRampSpline([
+    { x: -4.55, y: 0.43, z: -4.05 },
+    { x: -4.95, y: 1.25, z: -6.85 },
+    { x: -4.55, y: 2.35, z: -9.65 },
+    { x: -2.85, y: 2.72, z: -10.75 },
+    { x: -5.60, y: 2.45, z: -9.15 },
+    { x: -6.18, y: 1.98, z: -4.20 },
+    { x: -6.16, y: 1.44, z: 0.90 },
+    { x: -5.05, y: 0.84, z: 4.95 },
+    { x: -4.60, y: 0.43, z: 6.55 },
+  ], 104);
+
+  const rightRampSpline = buildRampSpline([
+    { x: 4.35, y: 0.43, z: -3.95 },
+    { x: 4.90, y: 1.32, z: -6.85 },
+    { x: 4.35, y: 2.48, z: -9.75 },
+    { x: 2.35, y: 2.86, z: -10.85 },
+    { x: 5.50, y: 2.52, z: -8.95 },
+    { x: 6.08, y: 1.96, z: -3.70 },
+    { x: 6.02, y: 1.38, z: 1.20 },
+    { x: 5.05, y: 0.80, z: 4.95 },
+    { x: 4.60, y: 0.43, z: 6.55 },
+  ], 104);
+
+  const ramps = [
+    { id: 'ramp-eclipse', name: 'ECLIPSE SKY-RAMP', side: 'left', color: 0x38e2ff, accent: 0xffd166, entryX: -4.55, entryZ: -4.05, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: -0.15, entryDirZ: -0.988, exitVx: 0.35, exitVz: 7.4, spline: leftRampSpline },
+    { id: 'ramp-solstice', name: 'SOLSTICE SKY-RAMP', side: 'right', color: 0xffa62b, accent: 0xff4d6d, entryX: 4.35, entryZ: -3.95, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: 0.16, entryDirZ: -0.987, exitVx: -0.35, exitVz: 7.4, spline: rightRampSpline },
+  ];
+
+  const inserts = [
+    { id: 'mult-2x', label: '2X', x: -1.80, z: 5.95, radius: 0.56, shape: 'diamond', color: 0xffd166 },
+    { id: 'mult-4x', label: '4X', x: -0.60, z: 5.50, radius: 0.56, shape: 'diamond', color: 0xff9f1c },
+    { id: 'mult-6x', label: '6X', x: 0.60, z: 5.50, radius: 0.56, shape: 'diamond', color: 0xff595e },
+    { id: 'mult-8x', label: '8X', x: 1.80, z: 5.95, radius: 0.56, shape: 'diamond', color: 0xc77dff },
+    { id: 'sol-0', label: 'S', x: -2.85, z: 2.35, radius: 0.47, shape: 'circle', color: 0xffd166 },
+    { id: 'sol-1', label: 'O', x: -1.95, z: 1.35, radius: 0.47, shape: 'circle', color: 0xffbe0b },
+    { id: 'sol-2', label: 'L', x: -0.98, z: 0.72, radius: 0.47, shape: 'circle', color: 0xff9f1c },
+    { id: 'sol-3', label: 'A', x: 0.00, z: 0.50, radius: 0.51, shape: 'circle', color: 0xff595e },
+    { id: 'sol-4', label: 'R', x: 0.98, z: 0.72, radius: 0.47, shape: 'circle', color: 0x38e2ff },
+    { id: 'sol-5', label: 'I', x: 1.95, z: 1.35, radius: 0.47, shape: 'circle', color: 0x18e0b5 },
+    { id: 'sol-6', label: 'S', x: 2.85, z: 2.35, radius: 0.47, shape: 'circle', color: 0xc77dff },
+    { id: 'l-arrow-0', label: '', x: -3.55, z: -0.65, radius: 0.50, shape: 'arrow', angle: -0.30, color: 0x38e2ff },
+    { id: 'l-arrow-1', label: '', x: -3.95, z: -1.85, radius: 0.50, shape: 'arrow', angle: -0.25, color: 0x38e2ff },
+    { id: 'l-arrow-2', label: '', x: -4.30, z: -3.00, radius: 0.52, shape: 'arrow', angle: -0.18, color: 0xffd166 },
+    { id: 'r-arrow-0', label: '', x: 3.35, z: -0.60, radius: 0.50, shape: 'arrow', angle: 0.30, color: 0xff9e2c },
+    { id: 'r-arrow-1', label: '', x: 3.78, z: -1.80, radius: 0.50, shape: 'arrow', angle: 0.25, color: 0xff9e2c },
+    { id: 'r-arrow-2', label: '', x: 4.12, z: -2.95, radius: 0.52, shape: 'arrow', angle: 0.18, color: 0xff4d6d },
+    { id: 'lock-arrow', label: 'LOCK', x: -1.70, z: -2.85, radius: 0.58, shape: 'arrow', angle: -0.15, color: 0x18e0b5 },
+    { id: 'lock-1', label: 'L1', x: -2.55, z: -1.45, radius: 0.42, shape: 'circle', color: 0x18e0b5 },
+    { id: 'lock-2', label: 'L2', x: -1.55, z: -1.45, radius: 0.42, shape: 'circle', color: 0xffd166 },
+    { id: 'ball-save', label: 'SAVE', x: 0.00, z: 8.55, radius: 0.74, shape: 'diamond', color: 0xff4d6d },
+    { id: 'kickback-lit', label: 'KICK', x: -5.96, z: 7.55, radius: 0.44, shape: 'circle', color: 0x38e2ff },
+    { id: 'surge-lit', label: 'SURGE', x: 0.00, z: 3.65, radius: 0.62, shape: 'circle', color: 0xffae2b },
+    { id: 'top-S', label: 'S', x: -2.20, z: -10.00, radius: 0.46, shape: 'circle', color: 0xffd166 },
+    { id: 'top-O', label: 'O', x: 0.00, z: -10.10, radius: 0.46, shape: 'circle', color: 0xffd166 },
+    { id: 'top-L', label: 'L', x: 2.20, z: -10.00, radius: 0.46, shape: 'circle', color: 0xffd166 },
+    { id: 'drop-lit-0', label: 'I', x: -4.22, z: -0.12, radius: 0.34, shape: 'circle', color: 0xffc857 },
+    { id: 'drop-lit-1', label: 'II', x: -4.05, z: 0.95, radius: 0.34, shape: 'circle', color: 0x38e8ff },
+    { id: 'drop-lit-2', label: 'III', x: -3.88, z: 2.02, radius: 0.34, shape: 'circle', color: 0xff4d6d },
+    { id: 'drop-lit-3', label: 'IV', x: -3.71, z: 3.09, radius: 0.34, shape: 'circle', color: 0xc084fc },
+  ];
+
+  return { dims: D, walls, oneWayGates, slingshots, bumpers, posts, dropTargets, flippers, rollovers, kickback, spinner, lockScoop, ramps, inserts };
+}

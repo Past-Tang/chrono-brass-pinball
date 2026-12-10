@@ -1,5 +1,6 @@
-// Chrono-Brass: The Grand Observatory — Entry Packager (Node 22, stdlib only)
-// Copies game/ and screenshots/ to /output (or $MAKEFUN_OUTPUT_DIR) and writes dossier.json.
+// Chrono-Brass: Solaris Orrery 3D — Competition Entry Packager (Node 22, stdlib only)
+// Copies static Three.js game/ and live-captured screenshots/ to /output (or $MAKEFUN_OUTPUT_DIR)
+// and emits deterministic dossier.json via vendor/makefun-game.ts.
 
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +42,8 @@ function main(): void {
   copyDeliverables(ROOT, OUT_DIR);
   try {
     const dossier = buildDossier(OUT_DIR, CAPS);
-    writeFileSync(join(OUT_DIR, 'dossier.json'), dossier);
+    const outPath = join(OUT_DIR, 'dossier.json');
+    writeFileSync(outPath, dossier);
   } catch (err) {
     if (err instanceof DossierError) {
       console.error(`main.ts: dossier validation failed (${err.limit ?? 'rule'}): ${err.message}`);
