@@ -181,7 +181,7 @@ export class LightingVfxSystem {
     }
   }
 
-  spawnBurst(x, y, z, colorHex, count = 12, speed = 8.5) {
+  spawnBurst(x, y, z, colorHex, count = 12, speed = 8.5, withRing = true) {
     let spawned = 0;
     for (const s of this.sparks) {
       if (s.active) continue;
@@ -203,25 +203,25 @@ export class LightingVfxSystem {
       if (++spawned >= count) break;
     }
 
-    // Spawn shockwave ring
-    for (const r of this.rings) {
-      if (r.active) continue;
-      r.active = true;
-      r.maxLife = 0.34;
-      r.life = r.maxLife;
-      r.maxScale = 2.8;
-      r.mat.color.setHex(colorHex);
-      r.mat.opacity = 0.9;
-      r.mesh.position.set(x, y + 0.08, z);
-      r.mesh.scale.setScalar(0.5);
-      r.mesh.visible = true;
-      break;
+    if (withRing) {
+      for (const r of this.rings) {
+        if (r.active) continue;
+        r.active = true;
+        r.maxLife = 0.28;
+        r.life = r.maxLife;
+        r.maxScale = 1.45;
+        r.mat.color.setHex(colorHex);
+        r.mat.opacity = 0.58;
+        r.mesh.position.set(x, y + 0.08, z);
+        r.mesh.scale.setScalar(0.45);
+        r.mesh.visible = true;
+        break;
+      }
     }
 
-    // Snap dynamic flash light to impact
     this.impactLight.position.set(x, y + 2.2, z);
     this.impactLight.color.setHex(colorHex);
-    this.impactLightIntensity = 12.0;
+    this.impactLightIntensity = withRing ? 6.5 : 3.2;
   }
 
   addShake(amount) {
@@ -232,11 +232,11 @@ export class LightingVfxSystem {
     const item = this.insertMeshes.get(id);
     if (!item) return;
     item.level = intensity;
-    // Unlit stained-glass inserts keep legible jewel color; lit inserts blaze with bloom halo!
-    const bright = 0.42 + intensity * 0.58;
+    // Unlit stained-glass inserts keep crisp legible brightness (top S-O-L always readable!)
+    const bright = 0.56 + intensity * 0.44;
     item.mat.color.setRGB(bright, bright, bright);
-    item.mat.opacity = 0.78 + intensity * 0.22;
-    item.haloMat.opacity = intensity > 0.3 ? (intensity - 0.2) * 0.72 : 0.04;
+    item.mat.opacity = 0.84 + intensity * 0.16;
+    item.haloMat.opacity = intensity > 0.3 ? (intensity - 0.2) * 0.68 : 0.05;
   }
 
   update(dt, time, physics, rules) {
@@ -345,8 +345,8 @@ export class LightingVfxSystem {
         continue;
       }
       const prog = 1 - r.life / r.maxLife;
-      r.mesh.scale.setScalar(0.6 + prog * r.maxScale);
-      r.mat.opacity = (1 - prog) * 0.85;
+      r.mesh.scale.setScalar(0.45 + prog * r.maxScale);
+      r.mat.opacity = (1 - prog) * 0.58;
     }
 
     // 6. Update glowing 3D Ball Speed Comet Trails

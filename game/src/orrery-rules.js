@@ -18,8 +18,24 @@ const MULTIPLIER_STEPS = [1, 2, 4, 6, 8];
 export class OrreryRulesEngine {
   constructor(listeners = {}) {
     this.listeners = listeners;
+    this._pendingTimers = [];
     this.highScore = this._loadHighScore();
     this.resetGame();
+  }
+
+  _schedule(fn, ms) {
+    const id = setTimeout(() => {
+      const idx = this._pendingTimers.indexOf(id);
+      if (idx >= 0) this._pendingTimers.splice(idx, 1);
+      fn();
+    }, ms);
+    this._pendingTimers.push(id);
+    return id;
+  }
+
+  _clearPendingTimers() {
+    for (const id of this._pendingTimers) clearTimeout(id);
+    this._pendingTimers.length = 0;
   }
 
   _loadHighScore() {
@@ -43,6 +59,7 @@ export class OrreryRulesEngine {
   }
 
   resetGame() {
+    this._clearPendingTimers();
     this.phase = 'playing'; // 'playing' | 'ball_bonus' | 'game_over'
     this.score = 0;
     this.ballNumber = 1;
@@ -244,8 +261,8 @@ export class OrreryRulesEngine {
         5
       );
       if (this.listeners.onMultiballStart) this.listeners.onMultiballStart();
-      setTimeout(() => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); }, 350);
-      setTimeout(() => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); }, 780);
+      this._schedule(() => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); }, 350);
+      this._schedule(() => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); }, 780);
       return true;
     }
     const pts = this.addScore(18000);
@@ -347,7 +364,7 @@ export class OrreryRulesEngine {
       } else {
         this.pushCallout(`PLANETARY BANK CLEARED! +${bankPts.toLocaleString()}`, 'MULTIPLIER UP · KICKBACK LIT!', 2.8, 3);
       }
-      setTimeout(() => physics.resetDropTargets(), 650);
+      this._schedule(() => physics.resetDropTargets(), 650);
       if (this.listeners.onEvent) this.listeners.onEvent('drop-bank-clear', bankPts);
     } else {
       const remaining = this.dropsCleared.filter((v) => !v).length;
@@ -473,7 +490,7 @@ export class OrreryRulesEngine {
       this.ballSaveTimer = 0;
       this.pushCallout('BALL SAVED!', 'TIMEWARDEN RESCUE · AUTO-LAUNCHING', 2.6, 4);
       if (this.listeners.onEvent) this.listeners.onEvent('ball-save', 0);
-      setTimeout(() => {
+      this._schedule(() => {
         if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.84);
       }, 450);
       return 'saved';
@@ -488,14 +505,14 @@ export class OrreryRulesEngine {
       this.surgeBank = 0;
     }
 
-    // Compute End-of-Ball Bonus (forfeited on TILT)
+    // Compute End-of-Ball Bonus with 100% exact transparent arithmetic (no hidden constant!)
     const tilted = physics.tilted;
     const s = this.ballStats;
     const bumperBonus = s.bumperHits * 1000;
     const rampBonus = s.rampsCompleted * 8500;
     const dropBonus = s.dropTargets * 3500;
     const lockBonus = s.orreryLocks * 10000 + s.jackpots * 15000;
-    const baseBonus = tilted ? 0 : bumperBonus + rampBonus + dropBonus + lockBonus + 2500;
+    const baseBonus = tilted ? 0 : bumperBonus + rampBonus + dropBonus + lockBonus;
     const bonusMult = tilted ? 1 : this.multiplier;
     const totalBonus = baseBonus * bonusMult;
 
@@ -514,6 +531,7 @@ export class OrreryRulesEngine {
       dropTargets: s.dropTargets,
       orreryLocks: s.orreryLocks,
       jackpots: s.jackpots,
+      totalStats: { ...this.totalStats },
       baseBonus,
       bonusMult,
       totalBonus,
@@ -542,6 +560,7 @@ export class OrreryRulesEngine {
     }
     if (this.phase !== 'ball_bonus') return 'noop';
 
+    this._clearPendingTimers();
     this.ballNumber += 1;
     this.phase = 'playing';
     this.multiplierIdx = 0;

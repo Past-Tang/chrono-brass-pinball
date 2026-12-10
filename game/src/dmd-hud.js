@@ -168,8 +168,9 @@ export class AmberDmdHud {
   showBonusModal(summary) {
     this.rulesOpen = false;
     const isOver = summary.isGameOver;
+    const ts = summary.totalStats || summary;
     this.el.modalBadge.textContent = isOver
-      ? 'FINAL OBSERVATORY TALLY · GAME COMPLETE'
+      ? 'FINAL OBSERVATORY TALLY · FULL GAME STATS (3 BALLS)'
       : `END OF BALL ${summary.ballNumber} OF ${summary.maxBalls} · BONUS COUNT`;
     this.el.modalTitle.textContent = isOver
       ? `FINAL SCORE: ${summary.score.toLocaleString()}`
@@ -181,20 +182,31 @@ export class AmberDmdHud {
       ? '<span class="bonus-warn">TILTED · 0 BONUS</span>'
       : `<span>${summary.baseBonus.toLocaleString()} × <strong>${summary.bonusMult}X</strong> = <strong>+${summary.totalBonus.toLocaleString()}</strong></span>`;
 
+    // On Game Over show complete 3-ball career totals + exact Ball 3 bonus formula; on Ball 1/2 show exact Ball rows
+    const rowsHtml = isOver
+      ? `
+          <div class="bonus-row"><span>Total Jewel Pop Bumper Hits</span><strong>${ts.bumperHits} Hits</strong></div>
+          <div class="bonus-row"><span>Total Sky-Ramps (Best Combo ×${ts.maxCombo})</span><strong>${ts.rampsCompleted} Ramps</strong></div>
+          <div class="bonus-row"><span>Total Planetary Drop Targets</span><strong>${ts.dropTargets} Targets</strong></div>
+          <div class="bonus-row"><span>Orrery Locks &amp; Multiball Jackpots</span><strong>${ts.orreryLocks} Locks · ${ts.jackpots} JP</strong></div>
+          <div class="bonus-row bonus-total"><span>Ball ${summary.ballNumber} Multiplier Bonus</span>${multLine}</div>
+        `
+      : `
+          <div class="bonus-row"><span>Jewel Pop Bumper Hits</span><strong>${summary.bumperHits} × 1,000 = ${(summary.bumperHits * 1000).toLocaleString()}</strong></div>
+          <div class="bonus-row"><span>Elevated Sky-Ramps (Max Combo ×${summary.maxCombo})</span><strong>${summary.rampsCompleted} × 8,500 = ${(summary.rampsCompleted * 8500).toLocaleString()}</strong></div>
+          <div class="bonus-row"><span>Planetary Drop Targets Cleared</span><strong>${summary.dropTargets} × 3,500 = ${(summary.dropTargets * 3500).toLocaleString()}</strong></div>
+          <div class="bonus-row"><span>Orrery Locks &amp; Multiball Jackpots</span><strong>${summary.orreryLocks} Locks · ${summary.jackpots} JP = ${(summary.orreryLocks * 10000 + summary.jackpots * 15000).toLocaleString()}</strong></div>
+          <div class="bonus-row bonus-total"><span>Playfield Multiplier Bonus</span>${multLine}</div>
+        `;
+
     this.el.modalBody.innerHTML = `
       <div class="bonus-layout">
-        <div class="bonus-table">
-          <div class="bonus-row"><span>Jewel Pop Bumper Hits</span><strong>${summary.bumperHits} × 1,000</strong></div>
-          <div class="bonus-row"><span>Elevated Sky-Ramp Completions (Max Combo ×${summary.maxCombo})</span><strong>${summary.rampsCompleted} × 8,500</strong></div>
-          <div class="bonus-row"><span>Planetary Drop Targets Cleared</span><strong>${summary.dropTargets} × 3,500</strong></div>
-          <div class="bonus-row"><span>Orrery Locks &amp; Multiball Jackpots</span><strong>${summary.orreryLocks} Locks · ${summary.jackpots} JP</strong></div>
-          <div class="bonus-row bonus-total"><span>Playfield Multiplier Bonus</span>${multLine}</div>
-        </div>
+        <div class="bonus-table">${rowsHtml}</div>
         <div class="bonus-tips">
           <h4>NEXT SHOT PRIORITY</h4>
           <ul>
             <li><strong>Skill Shot:</strong> 70% spring pull into the pulsing top S-O-L lane (+30K).</li>
-            <li><strong>Multiball:</strong> Hit <strong>Orrery Lock Scoop</strong> twice for 3-Ball Eclipse Multiball!</li>
+            <li><strong>Multiball:</strong> Lock 2 planets via Scoop, Drop Bank or SOLARIS for 3-Ball Chaos!</li>
             <li><strong>Solar Surge [B]:</strong> Risk 1.6× pool &amp; bank via either Sky-Ramp!</li>
           </ul>
           <div class="bonus-score-box">
@@ -222,7 +234,13 @@ export class AmberDmdHud {
     this.el.multBadge.textContent = `${effMult}X`;
     this.el.multBadge.classList.toggle('is-multiball', rules.multiballActive);
 
-    if (rules.multiballActive) {
+    if (rules.phase === 'game_over') {
+      this.el.surgeBadge.textContent = 'GAME OVER';
+      this.el.surgeBadge.className = 'dmd-chip is-hot';
+    } else if (rules.phase === 'ball_bonus') {
+      this.el.surgeBadge.textContent = 'BALL BONUS';
+      this.el.surgeBadge.className = 'dmd-chip is-surge';
+    } else if (rules.multiballActive) {
       this.el.surgeBadge.textContent = '3-BALL';
       this.el.surgeBadge.className = 'dmd-chip is-hot';
     } else if (rules.surgeActive) {

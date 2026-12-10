@@ -13,7 +13,7 @@ export const TABLE_DIMS = Object.freeze({
   topZ: -13.00,
   bottomZ: 13.00,
   drainZ: 11.60,
-  plungerRestZ: 11.35,
+  plungerRestZ: 10.65,
   ballRadius: 0.43,
   archCenterX: 0.70,
   archCenterZ: -6.60,
@@ -132,9 +132,9 @@ export function createTableGeometry() {
   ];
 
   const bumpers = [
-    { id: 'bumper-ruby', label: 'RUBY', x: 1.15, z: -7.40, radius: 0.90, kickSpeed: 21.5, color: 0xff2d55, points: 1000 },
-    { id: 'bumper-amber', label: 'AMBER', x: 3.75, z: -6.15, radius: 0.90, kickSpeed: 21.5, color: 0xffaa22, points: 1000 },
-    { id: 'bumper-emerald', label: 'EMERALD', x: 1.55, z: -4.40, radius: 0.90, kickSpeed: 21.5, color: 0x18e0b5, points: 1000 },
+    { id: 'bumper-ruby', label: 'RUBY', x: 1.15, z: -7.40, radius: 0.90, kickSpeed: 21.5, color: 0xd90429, points: 1000 },
+    { id: 'bumper-amber', label: 'AMBER', x: 3.75, z: -6.15, radius: 0.90, kickSpeed: 21.5, color: 0xe67e00, points: 1000 },
+    { id: 'bumper-emerald', label: 'EMERALD', x: 1.55, z: -4.40, radius: 0.90, kickSpeed: 21.5, color: 0x00a87e, points: 1000 },
   ];
 
   const posts = [
@@ -183,34 +183,36 @@ export function createTableGeometry() {
   const spinner = { id: 'orbit-spinner', x: -5.95, z: -3.10, halfWidth: 0.55 };
   const lockScoop = { id: 'orrery-lock-scoop', x: -2.05, z: -4.85, captureRadius: 0.74, ejectVx: 4.6, ejectVz: 13.5, orreryCenter: { x: -2.05, y: 2.15, z: -5.55 } };
 
-  // Dual Elevated Illuminated Transparent Glass + Brass-Rail Sky-Ramps (sweeping cleanly inside the arch!)
+  // Smooth wide-radius elevated Sky-Ramps (strictly within x in [-5.78, +5.76]: zero fold, zero wall clip!)
   const leftRampSpline = buildRampSpline([
-    { x: -4.55, y: 0.43, z: -4.05 },
-    { x: -4.95, y: 1.25, z: -6.85 },
-    { x: -4.55, y: 2.35, z: -9.65 },
-    { x: -2.85, y: 2.72, z: -10.75 },
-    { x: -5.60, y: 2.45, z: -9.15 },
-    { x: -6.18, y: 1.98, z: -4.20 },
-    { x: -6.16, y: 1.44, z: 0.90 },
-    { x: -5.05, y: 0.84, z: 4.95 },
-    { x: -4.60, y: 0.43, z: 6.55 },
-  ], 104);
+    { x: -4.45, y: 0.43, z: -4.05 },
+    { x: -4.40, y: 1.15, z: -6.45 },
+    { x: -3.65, y: 1.95, z: -8.75 },
+    { x: -3.35, y: 2.48, z: -10.25 },
+    { x: -4.55, y: 2.60, z: -10.70 },
+    { x: -5.65, y: 2.38, z: -9.45 },
+    { x: -5.78, y: 1.92, z: -5.20 },
+    { x: -5.72, y: 1.38, z: 0.40 },
+    { x: -5.05, y: 0.80, z: 4.65 },
+    { x: -4.60, y: 0.43, z: 6.45 },
+  ], 108);
 
   const rightRampSpline = buildRampSpline([
-    { x: 4.35, y: 0.43, z: -3.95 },
-    { x: 4.90, y: 1.32, z: -6.85 },
-    { x: 4.35, y: 2.48, z: -9.75 },
-    { x: 2.35, y: 2.86, z: -10.85 },
-    { x: 5.50, y: 2.52, z: -8.95 },
-    { x: 6.08, y: 1.96, z: -3.70 },
-    { x: 6.02, y: 1.38, z: 1.20 },
-    { x: 5.05, y: 0.80, z: 4.95 },
-    { x: 4.60, y: 0.43, z: 6.55 },
-  ], 104);
+    { x: 4.30, y: 0.43, z: -3.95 },
+    { x: 4.30, y: 1.18, z: -6.40 },
+    { x: 3.55, y: 2.00, z: -8.70 },
+    { x: 3.25, y: 2.55, z: -10.25 },
+    { x: 4.50, y: 2.68, z: -10.70 },
+    { x: 5.62, y: 2.42, z: -9.40 },
+    { x: 5.76, y: 1.92, z: -4.90 },
+    { x: 5.68, y: 1.36, z: 0.55 },
+    { x: 5.02, y: 0.78, z: 4.65 },
+    { x: 4.60, y: 0.43, z: 6.45 },
+  ], 108);
 
   const ramps = [
-    { id: 'ramp-eclipse', name: 'ECLIPSE SKY-RAMP', side: 'left', color: 0x38e2ff, accent: 0xffd166, entryX: -4.55, entryZ: -4.05, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: -0.15, entryDirZ: -0.988, exitVx: 0.35, exitVz: 7.4, spline: leftRampSpline },
-    { id: 'ramp-solstice', name: 'SOLSTICE SKY-RAMP', side: 'right', color: 0xffa62b, accent: 0xff4d6d, entryX: 4.35, entryZ: -3.95, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: 0.16, entryDirZ: -0.987, exitVx: -0.35, exitVz: 7.4, spline: rightRampSpline },
+    { id: 'ramp-eclipse', name: 'ECLIPSE SKY-RAMP', side: 'left', color: 0x38e2ff, accent: 0xffd166, entryX: -4.45, entryZ: -4.05, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: -0.10, entryDirZ: -0.995, exitVx: 0.35, exitVz: 7.4, spline: leftRampSpline },
+    { id: 'ramp-solstice', name: 'SOLSTICE SKY-RAMP', side: 'right', color: 0xffa62b, accent: 0xff4d6d, entryX: 4.30, entryZ: -3.95, entryRadius: 0.98, minEntrySpeed: 7.8, entryDirX: 0.10, entryDirZ: -0.995, exitVx: -0.35, exitVz: 7.4, spline: rightRampSpline },
   ];
 
   const inserts = [
@@ -225,15 +227,15 @@ export function createTableGeometry() {
     { id: 'sol-4', label: 'R', x: 0.98, z: 0.72, radius: 0.47, shape: 'circle', color: 0x38e2ff },
     { id: 'sol-5', label: 'I', x: 1.95, z: 1.35, radius: 0.47, shape: 'circle', color: 0x18e0b5 },
     { id: 'sol-6', label: 'S', x: 2.85, z: 2.35, radius: 0.47, shape: 'circle', color: 0xc77dff },
-    { id: 'l-arrow-0', label: '', x: -3.55, z: -0.65, radius: 0.50, shape: 'arrow', angle: -0.30, color: 0x38e2ff },
-    { id: 'l-arrow-1', label: '', x: -3.95, z: -1.85, radius: 0.50, shape: 'arrow', angle: -0.25, color: 0x38e2ff },
-    { id: 'l-arrow-2', label: '', x: -4.30, z: -3.00, radius: 0.52, shape: 'arrow', angle: -0.18, color: 0xffd166 },
-    { id: 'r-arrow-0', label: '', x: 3.35, z: -0.60, radius: 0.50, shape: 'arrow', angle: 0.30, color: 0xff9e2c },
-    { id: 'r-arrow-1', label: '', x: 3.78, z: -1.80, radius: 0.50, shape: 'arrow', angle: 0.25, color: 0xff9e2c },
-    { id: 'r-arrow-2', label: '', x: 4.12, z: -2.95, radius: 0.52, shape: 'arrow', angle: 0.18, color: 0xff4d6d },
-    { id: 'lock-arrow', label: 'LOCK', x: -1.70, z: -2.85, radius: 0.58, shape: 'arrow', angle: -0.15, color: 0x18e0b5 },
-    { id: 'lock-1', label: 'L1', x: -2.55, z: -1.45, radius: 0.42, shape: 'circle', color: 0x18e0b5 },
-    { id: 'lock-2', label: 'L2', x: -1.55, z: -1.45, radius: 0.42, shape: 'circle', color: 0xffd166 },
+    { id: 'l-arrow-0', label: '', x: -3.50, z: -0.35, radius: 0.48, shape: 'arrow', angle: -0.28, color: 0x38e2ff },
+    { id: 'l-arrow-1', label: '', x: -3.88, z: -1.42, radius: 0.48, shape: 'arrow', angle: -0.24, color: 0x38e2ff },
+    { id: 'l-arrow-2', label: '', x: -4.18, z: -2.48, radius: 0.50, shape: 'arrow', angle: -0.18, color: 0xffd166 },
+    { id: 'r-arrow-0', label: '', x: 3.35, z: -0.35, radius: 0.48, shape: 'arrow', angle: 0.28, color: 0xff9e2c },
+    { id: 'r-arrow-1', label: '', x: 3.72, z: -1.42, radius: 0.48, shape: 'arrow', angle: 0.24, color: 0xff9e2c },
+    { id: 'r-arrow-2', label: '', x: 4.02, z: -2.48, radius: 0.50, shape: 'arrow', angle: 0.18, color: 0xff4d6d },
+    { id: 'lock-arrow', label: 'LOCK', x: -1.80, z: -2.42, radius: 0.54, shape: 'arrow', angle: -0.10, color: 0x18e0b5 },
+    { id: 'lock-1', label: 'L1', x: -2.55, z: -1.25, radius: 0.40, shape: 'circle', color: 0x18e0b5 },
+    { id: 'lock-2', label: 'L2', x: -1.55, z: -1.25, radius: 0.40, shape: 'circle', color: 0xffd166 },
     { id: 'ball-save', label: 'SAVE', x: 0.00, z: 8.55, radius: 0.74, shape: 'diamond', color: 0xff4d6d },
     { id: 'kickback-lit', label: 'KICK', x: -5.96, z: 7.55, radius: 0.44, shape: 'circle', color: 0x38e2ff },
     { id: 'surge-lit', label: 'SURGE', x: 0.00, z: 3.65, radius: 0.62, shape: 'circle', color: 0xffae2b },

@@ -52,7 +52,7 @@ export function bootSolarisPinball() {
   const physics = new PinballPhysicsWorld(geometry, {
     onFlipperFlip: () => audio.playFlipper(),
     onFlipperImpact: (_def, ball) => {
-      vfx.spawnBurst(ball.x, ball.y, ball.z, 0xffe4a0, 5, 5.2);
+      vfx.spawnBurst(ball.x, ball.y, ball.z, 0xffd875, 5, 4.8, false);
     },
     onPlungerRelease: (pull) => {
       audio.playPlungerRelease(pull);

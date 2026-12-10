@@ -10,6 +10,7 @@ import {
   createApronPlaqueTexture,
   createBackglassTexture,
   createBrushedBrassTexture,
+  createDropTargetTexture,
   createPlayfieldTextures,
   createStudioEnvMap,
   createWalnutWoodTexture,
@@ -28,15 +29,15 @@ export class PinballCabinet3D {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x090d1b);
-    this.scene.fog = new THREE.FogExp2(0x090d1b, 0.008);
+    this.scene.background = new THREE.Color(0x09080f);
+    this.scene.fog = new THREE.FogExp2(0x09080f, 0.011);
     this.envMap = createStudioEnvMap(this.renderer);
     this.scene.environment = this.envMap;
 
-    // Tight hero player-eye framing: widebody cabinet fills viewport with drain & flippers unobstructed!
-    this.baseCamPos = new THREE.Vector3(0.68, 17.2, 23.2);
-    this.baseLookAt = new THREE.Vector3(0.68, -0.30, 0.25);
-    this.camera = new THREE.PerspectiveCamera(38.0, 16 / 10, 0.5, 140);
+    // Tight full-frame widebody framing: top ramp arches, S-O-L, Drain & Helical Brass Spring all cleanly in frame!
+    this.baseCamPos = new THREE.Vector3(0.68, 17.6, 24.4);
+    this.baseLookAt = new THREE.Vector3(0.68, -0.40, 0.58);
+    this.camera = new THREE.PerspectiveCamera(35.8, 16 / 10, 0.5, 140);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.baseLookAt);
 
@@ -55,14 +56,14 @@ export class PinballCabinet3D {
       brass: new THREE.MeshStandardMaterial({ map: brassTex, color: 0xf6cf74, roughness: 0.22, metalness: 0.88 }),
       chrome: new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.07, metalness: 0.96 }),
       steelBall: new THREE.MeshPhysicalMaterial({
-        color: 0xf4f8ff,
-        emissive: 0x20304e,
-        emissiveIntensity: 0.16,
+        color: 0xffffff,
+        emissive: 0x3a4c6e,
+        emissiveIntensity: 0.24,
         roughness: 0.05,
-        metalness: 0.98,
+        metalness: 0.94,
         clearcoat: 1.0,
         clearcoatRoughness: 0.03,
-        envMapIntensity: 1.9,
+        envMapIntensity: 1.75,
       }),
       backglass: new THREE.MeshStandardMaterial({ map: backglassTex, emissiveMap: backglassTex, emissive: 0xffd280, emissiveIntensity: 0.98, roughness: 0.2 }),
       apronPlaque: new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.26, metalness: 0.42 }),
@@ -113,13 +114,14 @@ export class PinballCabinet3D {
     const fullL = D.bottomZ - D.topZ;
     const sideThick = 1.05;
 
-    // Deep moody observatory floor + subtle flanking Art-Deco walnut table trim
-    const floor = this._addMesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color: 0x0d0d1d, roughness: 0.68, metalness: 0.2 }), 0.7, -2.5, 0);
+    // Deep warm-mahogany observatory parlor surround framing the widebody cabinet
+    const floor = this._addMesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color: 0x0c080c, roughness: 0.72, metalness: 0.18 }), 0.7, -2.5, 0);
     floor.rotation.x = -Math.PI / 2;
+    const darkWalnut = new THREE.MeshStandardMaterial({ map: this.materials.walnut.map, color: 0x5c3a28, roughness: 0.55, metalness: 0.08 });
     for (const side of [-1, 1]) {
-      this._addMesh(new THREE.BoxGeometry(6.8, 0.35, 31), this.materials.walnut, side < 0 ? -11.4 : 12.8, -1.75, 0.2);
-      this._addMesh(new THREE.BoxGeometry(0.16, 0.42, 31.2), this.materials.brass, side < 0 ? -8.02 : 9.42, -1.68, 0.2);
-      this._addMesh(new THREE.BoxGeometry(0.12, 0.12, 24), new THREE.MeshBasicMaterial({ color: side < 0 ? 0x38d2ff : 0xffb347 }), side < 0 ? -8.28 : 9.68, -0.95, -0.5);
+      this._addMesh(new THREE.BoxGeometry(7.2, 0.35, 31), darkWalnut, side < 0 ? -11.6 : 13.0, -1.8, 0.2);
+      this._addMesh(new THREE.BoxGeometry(0.14, 0.42, 31.2), this.materials.brass, side < 0 ? -8.02 : 9.42, -1.72, 0.2);
+      this._addMesh(new THREE.BoxGeometry(0.10, 0.10, 24), new THREE.MeshBasicMaterial({ color: side < 0 ? 0x2a88c8 : 0xd48b28 }), side < 0 ? -8.25 : 9.65, -1.0, -0.5);
     }
 
     // Walnut widebody side bolsters + brushed brass crown rails + corner finials
@@ -197,20 +199,20 @@ export class PinballCabinet3D {
       const skirt = this._addMesh(new THREE.CylinderGeometry(bm.radius * 0.96, bm.radius * 1.04, 0.36, 24), this.materials.chrome, 0, 0.24, 0, true, g);
       this._addMesh(new THREE.CylinderGeometry(bm.radius * 0.86, bm.radius * 0.94, 0.30, 16), this.materials.brass, 0, 0.55, 0, true, g);
 
-      // Deep-saturated faceted crystal jewel dome (blazes brightly on impact!)
+      // Deep-saturated faceted crystal jewel dome (rich ruby/amber/emerald at rest, blazes on impact!)
       const jewelMat = new THREE.MeshPhysicalMaterial({
         color: bm.color,
         emissive: new THREE.Color(bm.color),
-        emissiveIntensity: 0.62,
+        emissiveIntensity: 0.26,
         roughness: 0.10,
-        metalness: 0.18,
+        metalness: 0.16,
         clearcoat: 1.0,
         flatShading: true,
       });
       const jewel = this._addMesh(new THREE.CylinderGeometry(bm.radius * 0.52, bm.radius * 0.88, 0.54, 10), jewelMat, 0, 0.96, 0, true, g);
 
-      // Jewel-tinted neon top ring + brass star cap
-      const topNeon = this._addMesh(new THREE.TorusGeometry(bm.radius * 0.56, 0.055, 8, 20), new THREE.MeshBasicMaterial({ color: bm.color }), 0, 1.20, 0, false, g);
+      // Deep jewel-tinted bezel ring + brass star cap
+      const topNeon = this._addMesh(new THREE.TorusGeometry(bm.radius * 0.56, 0.055, 8, 20), new THREE.MeshStandardMaterial({ color: bm.color, emissive: bm.color, emissiveIntensity: 0.55 }), 0, 1.20, 0, false, g);
       topNeon.rotation.x = Math.PI / 2;
       this._addMesh(new THREE.CylinderGeometry(bm.radius * 0.36, bm.radius * 0.44, 0.14, 12), this.materials.brass, 0, 1.28, 0, false, g);
 
@@ -251,8 +253,8 @@ export class PinballCabinet3D {
     for (const ramp of this.geo.ramps) {
       const pts = ramp.spline.sampled;
       const n = pts.length;
-      const halfW = 0.55;
-      const wallH = 0.42;
+      const halfW = 0.50;
+      const wallH = 0.40;
       const positions = [];
       const indices = [];
       const leftPts = [];
@@ -336,9 +338,9 @@ export class PinballCabinet3D {
       const g = new THREE.Group();
       g.position.set(dt.x, 0, dt.z);
       g.rotation.y = -dt.angle;
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfff3d8, emissive: new THREE.Color(dt.color), emissiveIntensity: 0.62, roughness: 0.22, metalness: 0.15 });
-      this._addMesh(new THREE.BoxGeometry(dt.halfLen * 2, 0.86, 0.24), bodyMat, 0, 0.43, 0, true, g);
-      this._addMesh(new THREE.BoxGeometry(dt.halfLen * 1.75, 0.22, 0.28), new THREE.MeshBasicMaterial({ color: dt.color }), 0, 0.68, 0, false, g);
+      const faceTex = createDropTargetTexture(dt.numeral, dt.color);
+      const bodyMat = new THREE.MeshStandardMaterial({ map: faceTex, emissive: new THREE.Color(dt.color), emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.12 });
+      this._addMesh(new THREE.BoxGeometry(dt.halfLen * 2, 0.92, 0.32), bodyMat, 0, 0.46, 0, true, g);
       this.root.add(g);
       this.dropVisuals.push({ group: g, bodyMat });
     }
@@ -361,8 +363,8 @@ export class PinballCabinet3D {
 
       const capGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05 });
       capGeo.rotateX(-Math.PI / 2);
-      const col = sl.side === 'left' ? 0x26bfff : 0xff9a24;
-      const capMat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.52, roughness: 0.16, metalness: 0.15, clearcoat: 0.95 });
+      const col = sl.side === 'left' ? 0x0088cc : 0xd46a00;
+      const capMat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.16, clearcoat: 0.95 });
       this._addMesh(capGeo, capMat, 0, 0.56, 0, true);
 
       // Ornate brass corner acorn nuts on top of each slingshot plastic
@@ -414,27 +416,27 @@ export class PinballCabinet3D {
     const D = this.geo.dims;
     const x = D.shooterCenterX;
     const springPts = [];
-    for (let i = 0; i <= 72; i++) {
-      const t = i / 72;
-      const ang = t * 9 * Math.PI * 2;
-      springPts.push(new THREE.Vector3(Math.cos(ang) * 0.28, Math.sin(ang) * 0.28, t * 2.0));
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80;
+      const ang = t * 10 * Math.PI * 2;
+      springPts.push(new THREE.Vector3(Math.cos(ang) * 0.28, Math.sin(ang) * 0.28, t * 2.15));
     }
-    this.plungerSpringMesh = this._addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(springPts), 72, 0.045, 6, false), this.materials.brass, x, 0.42, D.plungerRestZ);
+    this.plungerSpringMesh = this._addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(springPts), 80, 0.055, 7, false), this.materials.brass, x, 0.46, D.plungerRestZ + 0.18);
 
     this.plungerRodGroup = new THREE.Group();
-    this.plungerRodGroup.position.set(x, 0.42, D.plungerRestZ);
-    const tip = this._addMesh(new THREE.CylinderGeometry(0.32, 0.30, 0.35, 16), this.materials.rubberCrimson, 0, 0, 0.16, false, this.plungerRodGroup);
+    this.plungerRodGroup.position.set(x, 0.46, D.plungerRestZ);
+    const tip = this._addMesh(new THREE.CylinderGeometry(0.32, 0.30, 0.32, 16), this.materials.rubberCrimson, 0, 0, 0.14, false, this.plungerRodGroup);
     tip.rotation.x = Math.PI / 2;
-    const shaft = this._addMesh(new THREE.CylinderGeometry(0.10, 0.10, 3.2, 12), this.materials.chrome, 0, 0, 1.75, false, this.plungerRodGroup);
+    const shaft = this._addMesh(new THREE.CylinderGeometry(0.10, 0.10, 3.0, 12), this.materials.chrome, 0, 0, 1.75, false, this.plungerRodGroup);
     shaft.rotation.x = Math.PI / 2;
     this._addMesh(new THREE.SphereGeometry(0.38, 16, 12), this.materials.brass, 0, 0, 3.25, false, this.plungerRodGroup);
     this.root.add(this.plungerRodGroup);
 
-    // Unmistakable recessed dark Drain Trough + ruby guard LEDs right between main flippers
-    this._addMesh(new THREE.BoxGeometry(3.45, 0.55, 1.45), new THREE.MeshStandardMaterial({ color: 0x05070e, roughness: 0.9 }), 0, -0.05, 11.95);
-    this._addMesh(new THREE.BoxGeometry(3.75, 0.16, 0.18), this.materials.brass, 0, 0.14, 11.24);
-    this.drainGlowMat = new THREE.MeshBasicMaterial({ color: 0xff3b5c });
-    this._addMesh(new THREE.BoxGeometry(3.30, 0.10, 0.16), this.drainGlowMat, 0, 0.12, 11.42);
+    // Deep unmistakable recessed Drain Trough + glowing ruby warning rail right between the flippers
+    this._addMesh(new THREE.BoxGeometry(3.65, 0.12, 1.60), new THREE.MeshStandardMaterial({ color: 0x04060d, roughness: 0.94 }), 0, 0.02, 12.15);
+    this._addMesh(new THREE.BoxGeometry(3.85, 0.16, 0.18), this.materials.brass, 0, 0.14, 11.36);
+    this.drainGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2d55 });
+    this._addMesh(new THREE.BoxGeometry(3.45, 0.10, 0.16), this.drainGlowMat, 0, 0.14, 11.54);
   }
 
   resize(width, height) {
@@ -442,7 +444,7 @@ export class PinballCabinet3D {
     const h = Math.max(240, height);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = Math.max(34.5, 38.5 - Math.max(0, (w / h - 1.55) * 3.5));
+    this.camera.fov = Math.max(33.5, 35.8 - Math.max(0, (w / h - 1.58) * 3.0));
     this.camera.updateProjectionMatrix();
   }
 
@@ -478,16 +480,16 @@ export class PinballCabinet3D {
       const ks = 1 + f * 0.16;
       bv.skirt.scale.set(ks, 1 - f * 0.25, ks);
       bv.skirt.position.y = 0.24 - f * 0.08;
-      bv.jewelMat.emissiveIntensity = 0.62 + f * 2.8 + (rules.multiballActive ? 0.55 * Math.sin(time * 12 + i * 2) : 0);
-      bv.haloMat.opacity = 0.48 + f * 0.52;
+      bv.jewelMat.emissiveIntensity = 0.26 + f * 2.8 + (rules.multiballActive ? 0.35 * Math.sin(time * 12 + i * 2) : 0);
+      bv.haloMat.opacity = 0.42 + f * 0.55;
     }
     for (let i = 0; i < this.slingVisuals.length; i++) {
-      this.slingVisuals[i].capMat.emissiveIntensity = 0.52 + physics.slingFlash[i] * 2.2;
+      this.slingVisuals[i].capMat.emissiveIntensity = 0.25 + physics.slingFlash[i] * 2.2;
     }
     for (let i = 0; i < this.dropVisuals.length; i++) {
       const ds = physics.dropStates[i];
       this.dropVisuals[i].group.position.y = ds.animY;
-      this.dropVisuals[i].bodyMat.emissiveIntensity = ds.down ? 0.12 : 0.64 + 0.18 * Math.sin(time * 4 + i);
+      this.dropVisuals[i].bodyMat.emissiveIntensity = ds.down ? 0.08 : 0.24 + 0.12 * Math.sin(time * 4 + i);
     }
 
     const spd = rules.multiballActive ? 2.8 : rules.lockLit ? 1.35 : 0.85;
@@ -502,10 +504,10 @@ export class PinballCabinet3D {
     this.scoopRingMat.color.multiplyScalar(0.75 + spPulse * 0.55);
 
     this.spinnerBlade.rotation.x = physics.spinnerAngle;
-    const pullDist = physics.plungerPull * 1.45;
+    const pullDist = physics.plungerPull * 1.35;
     this.plungerRodGroup.position.z = this.geo.dims.plungerRestZ + pullDist;
-    this.plungerSpringMesh.position.z = this.geo.dims.plungerRestZ + pullDist;
-    this.plungerSpringMesh.scale.z = Math.max(0.28, 1 - physics.plungerPull * 0.68);
+    this.plungerSpringMesh.position.z = this.geo.dims.plungerRestZ + 0.18 + pullDist;
+    this.plungerSpringMesh.scale.z = Math.max(0.32, 1 - physics.plungerPull * 0.62);
 
     for (let i = 0; i < this.rampLedStrips.length; i++) {
       const rl = this.rampLedStrips[i];

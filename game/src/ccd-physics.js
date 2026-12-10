@@ -70,7 +70,8 @@ export class PinballPhysicsWorld {
     const ball = {
       id: this.nextBallId++, x, y: this.ballRadius, z, vx, vz,
       inShooter, ramp: null, captured: false, spinX: 0, spinZ: 0,
-      trail: [], rampCooldown: inShooter ? 0 : 0.35, scoopCooldown: inShooter ? 0 : 1.25, age: 0, stuckTimer: 0,
+      trail: [], rampCooldown: inShooter ? 0 : 0.35, scoopCooldown: inShooter ? 0 : 1.25,
+      flipperImpactCooldown: 0, age: 0, stuckTimer: 0,
     };
     this.balls.push(ball);
     return ball;
@@ -210,6 +211,7 @@ export class PinballPhysicsWorld {
         b.age += subDt;
         b.rampCooldown = Math.max(0, b.rampCooldown - subDt);
         b.scoopCooldown = Math.max(0, b.scoopCooldown - subDt);
+        b.flipperImpactCooldown = Math.max(0, b.flipperImpactCooldown - subDt);
         if (b.ramp) this._stepBallOnRamp(b, subDt);
         else this._stepBallOnPlayfield(b, subDt);
       }
@@ -337,11 +339,14 @@ export class PinballPhysicsWorld {
     for (let i = 0; i < this.geo.slingshots.length; i++) {
       const sl = this.geo.slingshots[i];
       const ke = sl.kickerEdge;
-      if (this._collideSegment(b, ke.ax, ke.az, ke.bx, ke.bz, 0.88, sl.kickSpeed)) {
+      // Front-face normal guard: only trigger solenoid kick when colliding from playfield center side
+      const kickFace = sl.side === 'left' ? 1 : -1;
+      const res = this._collideSegment(b, ke.ax, ke.az, ke.bx, ke.bz, 0.88, sl.kickSpeed, kickFace);
+      if (res === 'kicked') {
         this.slingFlash[i] = 1.0;
         if (this.cb.onSlingshotHit) this.cb.onSlingshotHit(sl, i, b);
       }
-      for (const pe of sl.passiveEdges) this._collideSegment(b, pe.ax, pe.az, pe.bx, pe.bz, 0.52, 0);
+      for (const pe of sl.passiveEdges) this._collideSegment(b, pe.ax, pe.az, pe.bx, pe.bz, 0.52, 0, 0);
     }
 
     for (let i = 0; i < this.dropStates.length; i++) {
@@ -404,7 +409,7 @@ export class PinballPhysicsWorld {
     if (b.z < D.topZ + R) { b.z = D.topZ + R; if (b.vz < 0) b.vz = -b.vz * 0.5; }
   }
 
-  _collideSegment(b, ax, az, bx, bz, restitution, kickSpeed) {
+  _collideSegment(b, ax, az, bx, bz, restitution, kickSpeed, kickFace = 0) {
     const R = this.ballRadius;
     const { cx, cz } = closestPointOnSegment(b.x, b.z, ax, az, bx, bz);
     const dx = b.x - cx;
@@ -418,9 +423,15 @@ export class PinballPhysicsWorld {
     b.z += nz * (R - dist);
     const vn = b.vx * nx + b.vz * nz;
     if (vn < 0) {
-      b.vx -= (1 + restitution) * vn * nx;
-      b.vz -= (1 + restitution) * vn * nz;
-      if (kickSpeed > 0) { b.vx += nx * kickSpeed; b.vz += nz * kickSpeed; }
+      const allowKick = kickSpeed > 0 && (kickFace === 0 || (kickFace > 0 ? nx > 0.35 : nx < -0.35));
+      const effRest = allowKick ? restitution : Math.min(restitution, 0.54);
+      b.vx -= (1 + effRest) * vn * nx;
+      b.vz -= (1 + effRest) * vn * nz;
+      if (allowKick) {
+        b.vx += nx * kickSpeed;
+        b.vz += nz * kickSpeed;
+        return 'kicked';
+      }
       return true;
     }
     return false;
@@ -478,7 +489,10 @@ export class PinballPhysicsWorld {
         const lever = 0.55 + t * 0.52;
         b.vx += surfVx * 0.24 * lever;
         b.vz += surfVz * 0.24 * lever;
-        if (this.cb.onFlipperImpact) this.cb.onFlipperImpact(d, b, t);
+        if (b.flipperImpactCooldown <= 0) {
+          b.flipperImpactCooldown = 0.12;
+          if (this.cb.onFlipperImpact) this.cb.onFlipperImpact(d, b, t);
+        }
       } else if (heldCradle) {
         b.vx *= 0.84; b.vz *= 0.84;
       }

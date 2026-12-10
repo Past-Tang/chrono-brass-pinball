@@ -146,30 +146,30 @@ export function createPlayfieldTextures(geometry) {
   ctx.fillText('CHRONO-BRASS OBSERVATORY', 0, 178);
   ctx.restore();
 
-  // Crisp Art-Deco Shot Callout Banners
-  const drawBanner = (x, z, text, accent, rot = 0) => {
+  // Crisp Art-Deco Shot Callout Banners (positioned cleanly forward of brass arch posts!)
+  const drawBanner = (x, z, text, accent, rot = 0, w = 148) => {
     const p = toC(x, z);
     ctx.save();
     ctx.translate(p.cx, p.cy);
     ctx.rotate(rot);
-    ctx.fillStyle = 'rgba(8, 18, 42, 0.88)';
+    ctx.fillStyle = 'rgba(8, 18, 42, 0.90)';
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(-86, -18, 172, 36, 9);
+    ctx.roundRect(-w * 0.5, -16, w, 32, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fff6df';
-    ctx.font = '800 17px "Trebuchet MS", sans-serif';
+    ctx.font = '800 15px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 0, 1);
     ctx.restore();
   };
-  drawBanner(-4.2, -3.55, 'ECLIPSE RAMP', '#38e2ff', -0.18);
-  drawBanner(4.15, -3.50, 'SOLSTICE RAMP', '#ffa62b', 0.18);
-  drawBanner(-1.85, -3.55, 'ORRERY LOCK', '#18f0c0', -0.06);
-  drawBanner(0.0, 4.75, 'MULTIPLIER', '#ffd166', 0);
+  drawBanner(-4.35, -3.45, 'ECLIPSE RAMP', '#38e2ff', -0.14, 146);
+  drawBanner(4.22, -3.42, 'SOLSTICE RAMP', '#ffa62b', 0.14, 148);
+  drawBanner(-1.95, -3.50, 'ORRERY LOCK', '#18f0c0', -0.04, 136);
+  drawBanner(0.0, 4.75, 'MULTIPLIER', '#ffd166', 0, 142);
 
   // Illuminated Halos under the 3 Faceted Jewel Pop Bumpers
   for (const bm of geometry.bumpers) {
@@ -414,25 +414,50 @@ export function createApronPlaqueTexture() {
  * Generates a bright, smooth silver-and-champagne studio dome environment map
  * so mirror-chrome steel pinballs gleam like real polished stainless steel!
  */
+export function createDropTargetTexture(numeral, hexColor) {
+  const { canvas, ctx } = makeCanvas(128, 128);
+  const col = `#${hexColor.toString(16).padStart(6, '0')}`;
+  ctx.fillStyle = '#f8eed4';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = col;
+  ctx.fillRect(0, 0, 128, 34);
+  ctx.strokeStyle = '#c89228';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(4, 4, 120, 120);
+  ctx.fillStyle = '#141d35';
+  ctx.font = '900 54px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(numeral, 64, 82);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createStudioEnvMap(renderer) {
   const { canvas, ctx } = makeCanvas(512, 256);
+  // High-luminance liquid-silver studio dome (eliminates dark equatorial band on steel pinballs!)
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
   bg.addColorStop(0.0, '#ffffff');
-  bg.addColorStop(0.24, '#cce2ff');
-  bg.addColorStop(0.46, '#263a68');
-  bg.addColorStop(0.54, '#ffe1a0');
-  bg.addColorStop(0.76, '#1a2748');
-  bg.addColorStop(1.0, '#0d1528');
+  bg.addColorStop(0.24, '#e4f0ff');
+  bg.addColorStop(0.45, '#7e98c2');
+  bg.addColorStop(0.55, '#fff0cc');
+  bg.addColorStop(0.75, '#5a7299');
+  bg.addColorStop(1.0, '#36486b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 256);
 
-  // High-contrast studio light strips for unmistakable mirror-chrome steel reflections
-  const orbs = [
-    { x: 105, y: 46, r: 62, col: 'rgba(255,255,255,0.98)' },
-    { x: 270, y: 38, r: 74, col: 'rgba(210,248,255,0.95)' },
-    { x: 425, y: 60, r: 58, col: 'rgba(255,222,148,0.95)' },
-  ];
-  for (const o of orbs) {
+  // Dual soft white horizontal studio light strips + accent orbs for mirror-mercury steel sheen
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.fillRect(0, 42, 512, 22);
+  ctx.fillStyle = 'rgba(255, 248, 228, 0.52)';
+  ctx.fillRect(0, 140, 512, 18);
+
+  for (const o of [
+    { x: 105, y: 50, r: 66, col: 'rgba(255,255,255,0.98)' },
+    { x: 270, y: 42, r: 78, col: 'rgba(224,250,255,0.95)' },
+    { x: 425, y: 60, r: 62, col: 'rgba(255,232,172,0.95)' },
+  ]) {
     const gr = ctx.createRadialGradient(o.x, o.y, 4, o.x, o.y, o.r);
     gr.addColorStop(0, o.col);
     gr.addColorStop(1, 'rgba(255,255,255,0)');
