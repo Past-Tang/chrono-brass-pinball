@@ -1,11 +1,15 @@
-// Sub-stepped 2D pinball physics engine (600 Hz internal resolution).
-// Handles tapered rotating flippers with angular velocity transfer, static rails,
-// one-way gates, slingshots, pop bumpers, drop/standup targets, multiball, and layer-1 ramp splines.
+// Sub-stepped 600 Hz pinball physics engine for Chrono-Brass: Solaris Orrery.
+// Simulates 3 tapered rotating flippers (including upper-right mini-flipper), dual elevated
+// 3D ramp splines, 4 pop bumpers, drop & standup targets, Solar Kickback solenoid, and multiball.
 
 import {
   BALL_RADIUS,
   BALL_SAVE_POST,
+  COMET_RAMP_SPLINE,
+  COMET_RAMP_TRIGGER,
   DROP_TARGETS,
+  ECLIPSE_RAMP_SPLINE,
+  ECLIPSE_RAMP_TRIGGER,
   FLIPPERS,
   ONE_WAY_GATES,
   ORBIT_SENSOR,
@@ -13,17 +17,17 @@ import {
   PLUNGER,
   POP_BUMPERS,
   POSTS,
-  RAMP_SPLINE,
-  RAMP_TRIGGER,
   ROLLOVER_LANES,
+  sampleCatmullRom3D,
   SLINGSHOTS,
+  SOLAR_KICKBACK,
   SPINNER,
   STANDUP_TARGETS,
   STATIC_WALLS,
   TABLE_HEIGHT,
   TABLE_WIDTH,
   VAULT_SCOOP,
-} from './table-config.js';
+} from './table-geometry.js';
 
 function clamp(val, min, max) {
   return val < min ? min : val > max ? max : val;
@@ -38,54 +42,72 @@ function closestPointOnSegment(px, py, x1, y1, x2, y2) {
   return { x: x1 + dx * t, y: y1 + dy * t, t };
 }
 
-function buildSplineLengths(pts) {
+function buildSplineData(controlPts) {
+  const pts = sampleCatmullRom3D(controlPts, 6);
   const segs = [];
   let total = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const dx = pts[i + 1].x - pts[i].x;
     const dy = pts[i + 1].y - pts[i].y;
     const len = Math.hypot(dx, dy);
-    segs.push({ x1: pts[i].x, y1: pts[i].y, x2: pts[i + 1].x, y2: pts[i + 1].y, len, start: total });
+    segs.push({
+      x1: pts[i].x,
+      y1: pts[i].y,
+      z1: pts[i].z ?? 0,
+      x2: pts[i + 1].x,
+      y2: pts[i + 1].y,
+      z2: pts[i + 1].z ?? 0,
+      len,
+      start: total,
+    });
     total += len;
   }
   return { segs, total };
 }
 
-const RAMP_PATH = buildSplineLengths(RAMP_SPLINE);
+const ECLIPSE_PATH = buildSplineData(ECLIPSE_RAMP_SPLINE);
+const COMET_PATH = buildSplineData(COMET_RAMP_SPLINE);
 
-export function sampleRampSpline(dist) {
-  const d = clamp(dist, 0, RAMP_PATH.total);
-  for (const s of RAMP_PATH.segs) {
-    if (d <= s.start + s.len || s === RAMP_PATH.segs[RAMP_PATH.segs.length - 1]) {
+export function sampleSpline(rampId, dist) {
+  const path = rampId === 'comet' ? COMET_PATH : ECLIPSE_PATH;
+  const d = clamp(dist, 0, path.total);
+  for (const s of path.segs) {
+    if (d <= s.start + s.len || s === path.segs[path.segs.length - 1]) {
       const localT = s.len > 0 ? clamp((d - s.start) / s.len, 0, 1) : 0;
       return {
         x: s.x1 + (s.x2 - s.x1) * localT,
         y: s.y1 + (s.y2 - s.y1) * localT,
+        z: s.z1 + (s.z2 - s.z1) * localT,
         tx: s.len > 0 ? (s.x2 - s.x1) / s.len : 0,
         ty: s.len > 0 ? (s.y2 - s.y1) / s.len : 1,
-        done: d >= RAMP_PATH.total - 0.5,
+        done: d >= path.total - 0.5,
       };
     }
   }
-  return { x: 76, y: 542, tx: 0, ty: 1, done: true };
+  return { x: 84, y: 578, z: 0, tx: 0, ty: 1, done: true };
 }
 
-export class PhysicsWorld {
+export class PhysicsEngine {
   constructor() {
     this.balls = [];
-    this.flippers = FLIPPERS.map((f) => ({
-      ...f,
-      angle: f.side === 1 ? PHYSICS.flipperDownAngle : Math.PI - PHYSICS.flipperDownAngle,
-      omega: 0,
-      pressed: false,
-    }));
+    this.flippers = FLIPPERS.map((f) => {
+      const down = f.upper ? PHYSICS.upperFlipperDownAngle : PHYSICS.flipperDownAngle;
+      return {
+        ...f,
+        angle: f.side === 1 ? down : Math.PI - down,
+        omega: 0,
+        pressed: false,
+      };
+    });
     this.plungerPull = 0;
     this.plungerCharging = false;
-    this.plungerReleaseSpeed = 0;
     this.dropTargetsUp = DROP_TARGETS.map(() => true);
     this.bumperFlash = POP_BUMPERS.map(() => 0);
     this.slingFlash = SLINGSHOTS.map(() => 0);
     this.standupFlash = STANDUP_TARGETS.map(() => 0);
+    this.kickbackFlash = 0;
+    this.eclipseRampFlash = 0;
+    this.cometRampFlash = 0;
     this.spinnerAngle = 0;
     this.spinnerVel = 0;
     this.spinnerTickAccum = 0;
@@ -97,6 +119,9 @@ export class PhysicsWorld {
     this.bumperFlash.fill(0);
     this.slingFlash.fill(0);
     this.standupFlash.fill(0);
+    this.kickbackFlash = 0;
+    this.eclipseRampFlash = 0;
+    this.cometRampFlash = 0;
     this.plungerPull = 0;
     this.plungerCharging = false;
     this.spinnerVel = 0;
@@ -107,16 +132,20 @@ export class PhysicsWorld {
       id: this.nextBallId++,
       x: PLUNGER.ballSpawnX,
       y: PLUNGER.ballSpawnY,
+      z: 0,
       vx: 0,
       vy: 0,
       spin: 0,
-      layer: 0, // 0 = main playfield, 1 = elevated wireform ramp
+      layer: 0,
+      rampId: null,
       rampDist: 0,
       rampSpeed: 0,
       inShooterLane: true,
       vaultTimer: 0,
       rolloverCooldown: {},
+      rampCooldown: 0,
       orbitCooldown: 0,
+      kickbackCooldown: 0,
       trail: [],
     };
     this.balls.push(ball);
@@ -128,16 +157,20 @@ export class PhysicsWorld {
       id: this.nextBallId++,
       x: VAULT_SCOOP.x,
       y: VAULT_SCOOP.y + 18,
+      z: 0,
       vx,
       vy,
       spin: 0,
       layer: 0,
+      rampId: null,
       rampDist: 0,
       rampSpeed: 0,
       inShooterLane: false,
-      vaultTimer: 0.45,
+      vaultTimer: 0.5,
       rolloverCooldown: {},
+      rampCooldown: 0,
       orbitCooldown: 0,
+      kickbackCooldown: 0,
       trail: [],
     };
     this.balls.push(ball);
@@ -147,6 +180,7 @@ export class PhysicsWorld {
   setFlipperInput(leftPressed, rightPressed, tilted = false) {
     this.flippers[0].pressed = !tilted && leftPressed;
     this.flippers[1].pressed = !tilted && rightPressed;
+    this.flippers[2].pressed = !tilted && rightPressed;
   }
 
   releasePlunger(events) {
@@ -162,7 +196,7 @@ export class PhysicsWorld {
 
     let launched = false;
     for (const b of this.balls) {
-      if (b.layer === 0 && b.x > 498 && b.y > 650) {
+      if (b.layer === 0 && b.x > 514 && b.y > 680) {
         b.vy = -launchImpulse;
         b.vx = -6;
         launched = true;
@@ -183,24 +217,26 @@ export class PhysicsWorld {
   }
 
   step(dt, options = {}) {
-    const { ballSaveActive = false, lockLit = false, tilted = false } = options;
+    const { ballSaveActive = false, lockLit = false, kickbackLit = false, tilted = false } = options;
     const events = [];
     const subSteps = PHYSICS.subSteps;
     const dtSub = dt / subSteps;
 
-    // Decay visual flashes & spinner momentum
     for (let i = 0; i < this.bumperFlash.length; i++) {
-      this.bumperFlash[i] = Math.max(0, this.bumperFlash[i] - dt * 5.5);
+      this.bumperFlash[i] = Math.max(0, this.bumperFlash[i] - dt * 4.8);
     }
     for (let i = 0; i < this.slingFlash.length; i++) {
-      this.slingFlash[i] = Math.max(0, this.slingFlash[i] - dt * 6.0);
+      this.slingFlash[i] = Math.max(0, this.slingFlash[i] - dt * 5.2);
     }
     for (let i = 0; i < this.standupFlash.length; i++) {
-      this.standupFlash[i] = Math.max(0, this.standupFlash[i] - dt * 4.5);
+      this.standupFlash[i] = Math.max(0, this.standupFlash[i] - dt * 4.2);
     }
+    this.kickbackFlash = Math.max(0, this.kickbackFlash - dt * 3.4);
+    this.eclipseRampFlash = Math.max(0, this.eclipseRampFlash - dt * 2.2);
+    this.cometRampFlash = Math.max(0, this.cometRampFlash - dt * 2.2);
 
     if (this.plungerCharging) {
-      this.plungerPull = clamp(this.plungerPull + dt * 1.18, 0, 1);
+      this.plungerPull = clamp(this.plungerPull + dt * 1.15, 0, 1);
     }
 
     if (Math.abs(this.spinnerVel) > 0.2) {
@@ -210,7 +246,7 @@ export class PhysicsWorld {
         this.spinnerTickAccum -= Math.PI;
         events.push({ type: 'spinner', x: SPINNER.cx, y: SPINNER.cy });
       }
-      this.spinnerVel *= Math.pow(0.28, dt);
+      this.spinnerVel *= Math.pow(0.3, dt);
     } else {
       this.spinnerVel = 0;
     }
@@ -220,23 +256,24 @@ export class PhysicsWorld {
 
       for (const b of this.balls) {
         if (b.vaultTimer > 0) b.vaultTimer = Math.max(0, b.vaultTimer - dtSub);
+        if (b.rampCooldown > 0) b.rampCooldown = Math.max(0, b.rampCooldown - dtSub);
         if (b.orbitCooldown > 0) b.orbitCooldown = Math.max(0, b.orbitCooldown - dtSub);
+        if (b.kickbackCooldown > 0) b.kickbackCooldown = Math.max(0, b.kickbackCooldown - dtSub);
         for (const key of Object.keys(b.rolloverCooldown)) {
           b.rolloverCooldown[key] -= dtSub;
           if (b.rolloverCooldown[key] <= 0) delete b.rolloverCooldown[key];
         }
 
-        if (b.layer === 1) {
+        if (b.layer > 0) {
           this.stepRampBall(b, dtSub, events);
           continue;
         }
 
-        // Apply gravity & slight felt drag
+        b.z = 0;
         b.vy += PHYSICS.gravity * dtSub;
         b.vx *= PHYSICS.dragPerSubStep;
         b.vy *= PHYSICS.dragPerSubStep;
 
-        // Clamp speed to guarantee zero tunneling
         const spd = Math.hypot(b.vx, b.vy);
         if (spd > PHYSICS.maxSpeed) {
           const scale = PHYSICS.maxSpeed / spd;
@@ -246,20 +283,18 @@ export class PhysicsWorld {
 
         b.x += b.vx * dtSub;
         b.y += b.vy * dtSub;
-        b.spin += (b.vx * 0.025 + b.vy * 0.008) * dtSub;
+        b.spin += (b.vx * 0.024 + b.vy * 0.008) * dtSub;
 
-        // Shooter lane plunger seat
-        b.inShooterLane = b.x > 499 && b.y > 195;
+        b.inShooterLane = b.x > 515 && b.y > 200;
         if (b.inShooterLane) {
           const headY = PLUNGER.restY + this.plungerPull * PLUNGER.maxPull;
           if (b.y + BALL_RADIUS > headY) {
             b.y = headY - BALL_RADIUS;
-            if (b.vy > 0) b.vy = -b.vy * 0.15;
+            if (b.vy > 0) b.vy = -b.vy * 0.14;
             b.vx *= 0.9;
           }
         }
 
-        // Collide against static playfield geometry
         this.collideStaticWalls(b);
         this.collideOneWayGates(b);
         this.collidePosts(b);
@@ -276,63 +311,57 @@ export class PhysicsWorld {
           this.collideSlingshotsPassive(b);
         }
 
-        // Sensors (only when active)
-        this.checkSensors(b, dtSub, lockLit, tilted, events);
+        this.checkSensors(b, lockLit, kickbackLit, tilted, events);
       }
 
-      // Ball-to-ball collisions during multiball
       this.collideBalls();
     }
 
-    // Record short trail for visual speed polish
     for (const b of this.balls) {
-      b.trail.push({ x: b.x, y: b.y, layer: b.layer });
-      if (b.trail.length > 7) b.trail.shift();
+      b.trail.push({ x: b.x, y: b.y, z: b.z, layer: b.layer });
+      if (b.trail.length > 10) b.trail.shift();
     }
 
-    // Detect drained balls
     const remaining = [];
     for (const b of this.balls) {
-      if (b.layer === 0 && b.y - BALL_RADIUS > TABLE_HEIGHT + 10) {
+      if (b.layer === 0 && b.y - BALL_RADIUS > TABLE_HEIGHT + 12) {
         events.push({ type: 'drain', ballId: b.id, x: b.x });
       } else {
         remaining.push(b);
       }
     }
     this.balls = remaining;
-
     return events;
   }
 
   stepRampBall(b, dtSub, events) {
-    b.rampSpeed = clamp(b.rampSpeed + 80 * dtSub, 460, 780);
+    b.rampSpeed = clamp(b.rampSpeed + 90 * dtSub, 500, 820);
     b.rampDist += b.rampSpeed * dtSub;
-    const sample = sampleRampSpline(b.rampDist);
+    const sample = sampleSpline(b.rampId, b.rampDist);
     b.x = sample.x;
     b.y = sample.y;
+    b.z = sample.z;
     b.vx = sample.tx * b.rampSpeed;
     b.vy = sample.ty * b.rampSpeed;
     if (sample.done) {
+      const isComet = b.rampId === 'comet';
       b.layer = 0;
-      b.x = 76;
-      b.y = 548;
+      b.rampId = null;
+      b.z = 0;
+      b.x = isComet ? 456 : 84;
+      b.y = 584;
       b.vx = 0;
-      b.vy = 220;
-      events.push({ type: 'ramp-exit', x: b.x, y: b.y });
+      b.vy = 235;
+      events.push({ type: 'ramp-exit', rampId: isComet ? 'comet' : 'eclipse', x: b.x, y: b.y });
     }
   }
 
   stepFlippers(dtSub) {
     for (const f of this.flippers) {
       const prev = f.angle;
-      const target =
-        f.side === 1
-          ? f.pressed
-            ? PHYSICS.flipperUpAngle
-            : PHYSICS.flipperDownAngle
-          : f.pressed
-            ? Math.PI - PHYSICS.flipperUpAngle
-            : Math.PI - PHYSICS.flipperDownAngle;
+      const up = f.upper ? PHYSICS.upperFlipperUpAngle : PHYSICS.flipperUpAngle;
+      const down = f.upper ? PHYSICS.upperFlipperDownAngle : PHYSICS.flipperDownAngle;
+      const target = f.side === 1 ? (f.pressed ? up : down) : f.pressed ? Math.PI - up : Math.PI - down;
 
       const diff = target - f.angle;
       const maxDelta = (f.pressed ? PHYSICS.flipperUpSpeed : PHYSICS.flipperDownSpeed) * dtSub;
@@ -346,13 +375,12 @@ export class PhysicsWorld {
   }
 
   collideStaticWalls(b) {
-    // Keep strictly inside outer bounding box safety
-    if (b.x - BALL_RADIUS < 16) {
-      b.x = 16 + BALL_RADIUS;
+    if (b.x - BALL_RADIUS < 18) {
+      b.x = 18 + BALL_RADIUS;
       if (b.vx < 0) b.vx = -b.vx * PHYSICS.wallRestitution;
     }
-    if (b.x + BALL_RADIUS > TABLE_WIDTH - 16) {
-      b.x = TABLE_WIDTH - 16 - BALL_RADIUS;
+    if (b.x + BALL_RADIUS > TABLE_WIDTH - 18) {
+      b.x = TABLE_WIDTH - 18 - BALL_RADIUS;
       if (b.vx > 0) b.vx = -b.vx * PHYSICS.wallRestitution;
     }
     if (b.y - BALL_RADIUS < 16) {
@@ -392,7 +420,6 @@ export class PhysicsWorld {
       if (dist < minDist && dist > 1e-6) {
         const nx = dx / dist;
         const ny = dy / dist;
-        // If ball approaches from left/playfield moving right (dot(nx, allowNx) < 0), block it!
         const approachingFromBlockedSide = nx * g.allowNx + ny * g.allowNy > 0.2 && b.vx > 0;
         if (approachingFromBlockedSide) {
           b.x += nx * (minDist - dist);
@@ -449,16 +476,13 @@ export class PhysicsWorld {
           nx = dx / dist;
           ny = dy / dist;
         } else {
-          // Fallback outward normal perpendicular to flipper spine
           nx = Math.sin(f.angle) * (f.side === 1 ? 1 : -1);
           ny = -Math.cos(f.angle) * (f.side === 1 ? 1 : -1);
         }
 
-        // Push ball cleanly out of capsule overlap
         b.x = cp.x + nx * minDist;
         b.y = cp.y + ny * minDist;
 
-        // Instantaneous linear velocity of flipper contact point: v = omega x r
         const rx = cp.x - f.x;
         const ry = cp.y - f.y;
         const vFlipX = -f.omega * ry;
@@ -477,9 +501,16 @@ export class PhysicsWorld {
           b.vy = relVy + impulseN * ny + vFlipY;
 
           if (swingActive && ny < -0.15) {
-            // Crisp solenoid energy transfer up the playfield
-            b.vy -= 130 * cp.t;
+            b.vy -= (f.upper ? 95 : 140) * cp.t;
+            if (f.upper) b.vx -= 145 * cp.t;
             events.push({ type: 'flipper-hit', side: f.id, x: cp.x, y: cp.y });
+          } else if (!swingActive) {
+            // Gentle rubber cradling friction when holding a flipper up to trap & aim a ball
+            const tx = -ny;
+            const ty = nx;
+            const vt = b.vx * tx + b.vy * ty;
+            b.vx -= vt * 0.14 * tx;
+            b.vy -= vt * 0.14 * ty;
           }
         }
       }
@@ -500,7 +531,6 @@ export class PhysicsWorld {
         b.x += nx * (minDist - dist);
         b.y += ny * (minDist - dist);
 
-        // Kick strongly if hitting the inner facing rubber face
         const facing = nx * s.nx + ny * s.ny > 0.35;
         if (facing) {
           const tangentKick = (b.vx * -s.ny + b.vy * s.nx) * 0.12;
@@ -557,7 +587,7 @@ export class PhysicsWorld {
         b.vx = nx * kick - ny * tangentVel * 0.18;
         b.vy = ny * kick + nx * tangentVel * 0.18;
         this.bumperFlash[i] = 1.0;
-        events.push({ type: 'bumper', id: bmp.id, x: bmp.x, y: bmp.y, color: bmp.color });
+        events.push({ type: 'bumper', index: i, id: bmp.id, x: bmp.x, y: bmp.y, color: bmp.color });
       }
     }
   }
@@ -637,7 +667,7 @@ export class PhysicsWorld {
           const dvy = b.vy - a.vy;
           const relVn = dvx * nx + dvy * ny;
           if (relVn < 0) {
-            const impulse = -(1 + 0.88) * relVn * 0.5;
+            const impulse = -(1 + 0.89) * relVn * 0.5;
             a.vx -= impulse * nx;
             a.vy -= impulse * ny;
             b.vx += impulse * nx;
@@ -648,10 +678,25 @@ export class PhysicsWorld {
     }
   }
 
-  checkSensors(b, dtSub, lockLit, tilted, events) {
+  checkSensors(b, lockLit, kickbackLit, tilted, events) {
     if (tilted) return;
 
-    // 1. Top S-U-N rollover lanes
+    // 1. Solar Kickback solenoid in left outlane
+    if (
+      kickbackLit &&
+      b.kickbackCooldown <= 0 &&
+      b.vy > 40 &&
+      Math.hypot(b.x - SOLAR_KICKBACK.x, b.y - SOLAR_KICKBACK.y) < SOLAR_KICKBACK.radius + BALL_RADIUS * 0.4
+    ) {
+      b.kickbackCooldown = 1.2;
+      b.vy = PHYSICS.kickbackImpulseY;
+      b.vx = PHYSICS.kickbackImpulseX;
+      this.kickbackFlash = 1.0;
+      events.push({ type: 'kickback', x: SOLAR_KICKBACK.x, y: SOLAR_KICKBACK.y });
+      return;
+    }
+
+    // 2. Top S-U-N rollover lanes
     for (let i = 0; i < ROLLOVER_LANES.length; i++) {
       const lane = ROLLOVER_LANES[i];
       if (!b.rolloverCooldown[lane.id]) {
@@ -663,35 +708,56 @@ export class PhysicsWorld {
       }
     }
 
-    // 2. Eclipse Wireform Ramp capture (moving upward into left ramp mouth)
+    // 3. Left Eclipse Wireform Ramp capture
     if (
-      b.vy < -RAMP_TRIGGER.minUpSpeed &&
-      Math.hypot(b.x - RAMP_TRIGGER.x, b.y - RAMP_TRIGGER.y) < RAMP_TRIGGER.radius
+      b.rampCooldown <= 0 &&
+      b.vy < -ECLIPSE_RAMP_TRIGGER.minUpSpeed &&
+      Math.hypot(b.x - ECLIPSE_RAMP_TRIGGER.x, b.y - ECLIPSE_RAMP_TRIGGER.y) < ECLIPSE_RAMP_TRIGGER.radius
     ) {
+      b.rampCooldown = 1.2;
       b.layer = 1;
+      b.rampId = 'eclipse';
       b.rampDist = 0;
-      b.rampSpeed = clamp(Math.hypot(b.vx, b.vy) * 0.92, 520, 760);
-      events.push({ type: 'ramp-enter', x: RAMP_TRIGGER.x, y: RAMP_TRIGGER.y });
+      b.rampSpeed = clamp(Math.hypot(b.vx, b.vy) * 0.94, 540, 800);
+      this.eclipseRampFlash = 1.0;
+      events.push({ type: 'ramp-enter', rampId: 'eclipse', x: ECLIPSE_RAMP_TRIGGER.x, y: ECLIPSE_RAMP_TRIGGER.y });
       return;
     }
 
-    // 3. Brass Spinner trigger (moving through right Comet lane)
-    if (b.x > SPINNER.x1 && b.x < SPINNER.x2 && Math.abs(b.y - SPINNER.cy) < 10 && b.vy < -180) {
-      const speedKick = clamp(Math.abs(b.vy) * 0.045, 10, 48);
+    // 4. Right Brass Turbine Spinner
+    if (b.x > SPINNER.x1 && b.x < SPINNER.x2 && Math.abs(b.y - SPINNER.cy) < 11 && b.vy < -170) {
+      const speedKick = clamp(Math.abs(b.vy) * 0.048, 12, 52);
       if (Math.abs(this.spinnerVel) < speedKick) {
         this.spinnerVel = speedKick;
       }
     }
 
-    // 4. Comet Orbit Loop sensor
-    if (b.orbitCooldown <= 0 && b.vy < -220 && Math.hypot(b.x - ORBIT_SENSOR.x, b.y - ORBIT_SENSOR.y) < ORBIT_SENSOR.radius) {
+    // 5. Right Comet Sapphire Ramp (below ORBIT_SENSOR, dedicated cooldown — never locked out!)
+    if (
+      b.rampCooldown <= 0 &&
+      b.vy < -COMET_RAMP_TRIGGER.minUpSpeed &&
+      Math.hypot(b.x - COMET_RAMP_TRIGGER.x, b.y - COMET_RAMP_TRIGGER.y) < COMET_RAMP_TRIGGER.radius
+    ) {
+      b.rampCooldown = 1.3;
+      b.orbitCooldown = 1.3;
+      b.layer = 2;
+      b.rampId = 'comet';
+      b.rampDist = 0;
+      b.rampSpeed = clamp(Math.hypot(b.vx, b.vy) * 0.92, 560, 820);
+      this.cometRampFlash = 1.0;
+      events.push({ type: 'ramp-enter', rampId: 'comet', x: COMET_RAMP_TRIGGER.x, y: COMET_RAMP_TRIGGER.y });
+      return;
+    }
+
+    // 6. Upper-right Comet Orbit Loop sensor (triggered by mid-speed shots curving around top arch)
+    if (b.orbitCooldown <= 0 && b.vy < -180 && Math.hypot(b.x - ORBIT_SENSOR.x, b.y - ORBIT_SENSOR.y) < ORBIT_SENSOR.radius) {
       b.orbitCooldown = 1.4;
       events.push({ type: 'orbit', x: ORBIT_SENSOR.x, y: ORBIT_SENSOR.y });
     }
 
-    // 5. Orrery Vault Scoop capture
+    // 6. Orrery Vault Scoop
     if (b.vaultTimer <= 0 && Math.hypot(b.x - VAULT_SCOOP.x, b.y - VAULT_SCOOP.y) < VAULT_SCOOP.radius) {
-      b.vaultTimer = 0.9;
+      b.vaultTimer = 0.95;
       b.x = VAULT_SCOOP.x;
       b.y = VAULT_SCOOP.y;
       b.vx = VAULT_SCOOP.ejectVx;

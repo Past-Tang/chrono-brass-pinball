@@ -1,13 +1,15 @@
-// Keyboard and mouse/touch input controller for Chrono-Brass pinball.
+// Keyboard and 2.5D pointer/mouse input controller for Chrono-Brass pinball.
 
-export class PinballInput {
+import { unprojectPoint, VIEW_HEIGHT, VIEW_WIDTH } from './camera-projection.js';
+import { TABLE_HEIGHT, TABLE_WIDTH } from './table-geometry.js';
+
+export class InputController {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.leftFlipper = false;
     this.rightFlipper = false;
     this.plungerHeld = false;
-    this.mousePlunger = false;
     this.activePointers = new Map();
     this.bindEvents();
   }
@@ -40,16 +42,12 @@ export class PinballInput {
     } else if (code === 'Space' || code === 'ArrowDown' || code === 'Enter') {
       this.plungerHeld = true;
       this.callbacks.onPlungerStart();
-    } else if (code === 'ShiftLeft') {
-      this.callbacks.onNudge(0.85, 0.7);
-    } else if (code === 'ShiftRight') {
-      this.callbacks.onNudge(-0.85, 0.7);
+    } else if (code === 'ShiftLeft' || code === 'KeyQ') {
+      this.callbacks.onNudge(0.9, 0.7);
+    } else if (code === 'ShiftRight' || code === 'KeyE') {
+      this.callbacks.onNudge(-0.9, 0.7);
     } else if (code === 'KeyW' || code === 'ArrowUp') {
       this.callbacks.onNudge(0, 1);
-    } else if (code === 'KeyQ') {
-      this.callbacks.onNudge(1, 0.7);
-    } else if (code === 'KeyE') {
-      this.callbacks.onNudge(-1, 0.7);
     } else if (code === 'KeyP') {
       this.callbacks.onTogglePause();
     } else if (code === 'KeyR') {
@@ -75,14 +73,14 @@ export class PinballInput {
 
   onPointerDown(e) {
     const rect = this.canvas.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-    const relY = (e.clientY - rect.top) / rect.height;
+    const sx = ((e.clientX - rect.left) / rect.width) * VIEW_WIDTH;
+    const sy = ((e.clientY - rect.top) / rect.height) * VIEW_HEIGHT;
+    const tablePt = unprojectPoint(sx, sy);
 
-    if (relX > 0.85 && relY > 0.65) {
+    if (tablePt.x > TABLE_WIDTH * 0.85 && tablePt.y > TABLE_HEIGHT * 0.65) {
       this.activePointers.set(e.pointerId, 'plunger');
-      this.mousePlunger = true;
       this.callbacks.onPlungerStart();
-    } else if (relX < 0.5) {
+    } else if (tablePt.x < TABLE_WIDTH * 0.48) {
       this.activePointers.set(e.pointerId, 'left');
       this.leftFlipper = true;
       this.callbacks.onFlipperPress(-1);
@@ -99,7 +97,6 @@ export class PinballInput {
     this.activePointers.delete(e.pointerId);
 
     if (role === 'plunger') {
-      this.mousePlunger = false;
       this.callbacks.onPlungerRelease();
     } else if (role === 'left') {
       this.leftFlipper = Array.from(this.activePointers.values()).includes('left');

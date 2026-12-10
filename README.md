@@ -1,19 +1,20 @@
-# Chrono-Brass: The Grand Observatory
+# Chrono-Brass: Solaris Orrery
 
 [![make.fun · best-pinball-game-20261208-1600](https://make.fun/badge/best-pinball-game-20261208-1600.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
 [![rank](https://make.fun/badge/best-pinball-game-20261208-1600/Past-Tang/chrono-brass-pinball/rank.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
 [![reward](https://make.fun/badge/best-pinball-game-20261208-1600/Past-Tang/chrono-brass-pinball/reward.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
 
-An original 1930s horological Art-Deco pinball machine built with zero external dependencies (Canvas 2D + procedural WebAudio + Node 22 static server).
+An original 2.5D horological Art-Deco widebody pinball machine built with zero external dependencies (Canvas 2D + procedural WebAudio + Node 22 static server).
 
-## Features
-- **600 Hz Sub-Stepped 2D Physics (`game/src/physics.js`)**: 10 sub-steps per frame, tapered capsule rotating flippers with instantaneous angular velocity transfer ($\vec{v} = \vec{\omega} \times \vec{r}$), one-way shooter gate, elastic multiball collisions, coiled plunger spring compression, and elevated `layer = 1` wireform spline traversal.
-- **Complete Observatory Ruleset (`game/src/rules.js`)**:
-  - **Skill Shot & `S-U-N` Rollover Lanes**: Plunge into the flashing top lane for `+25,000` & instant multiplier advance; cycle lanes with flippers to build `1X -> 8X` bonus multiplier.
-  - **Chronometer Drop Bank (`I-II-III`) & Orrery Vault**: Clear all 3 drop targets to engage **Lock 1/2** & light **Vault Lock**; shoot the Orrery Vault to trigger **3-Ball Grand Alignment Multiball** (`2X` scoring + `50,000` Jackpots).
-  - **Eclipse Wireform Ramp & Comet Orbit**: Aim from right/left flippers for elevated wireform combos, brass spinner ticks, and orbit loops.
-  - **Timewarden Ball Save & Directional Nudge**: Active center drain post + rescue timer, plus `Shift`/`W` table nudges with tilt warning & lockout.
-- **Procedural WebAudio (`game/src/audio.js`)**: Synthesized solenoids, brass chimes, bumper bells, spinner ticks, and ramp sweeps with zero external audio files.
+## Architecture & Features
+- **2.5D Perspective & Full-Coverage Celestial Art (`camera-projection.js`, `playfield-art.js`, `lighting-fx.js`, `table-renderer.js`)**: Tilted mahogany-and-brass widebody cabinet, rotating under-glass clockwork gears, dynamic GI light pools, backlit `2X–8X` multiplier fan, twin elevated 3D ramps (left brass wireform + right sapphire glass habitrail), and illuminated stained-glass Backglass + amber plasma DMD (`backglass-hud.js`).
+- **600 Hz Sub-Stepped Physics (`physics-engine.js`, `table-geometry.js`)**: 10 sub-steps per frame, 3 tapered rotating flippers (main pair + upper-right cross-shot mini-flipper) with angular velocity transfer and cradle damping, 4 jewel-capped pop bumpers, Solar Kickback solenoid, shared Catmull-Rom 3D ramp splines, elastic multiball collisions, and one-way shooter gate.
+- **Complete Observatory Ruleset (`rules-engine.js`)**:
+  - **Skill Shot & `S-U-N` Rollover Lanes**: Plunge into the flashing top lane for `+30,000` & instant multiplier advance; lane-change with flippers up to `8X`.
+  - **Chronometer Drop Bank (`I-II-III`) & Orrery Vault**: Clear all 3 drop targets to engage Lock & light Vault Lock; lock 2 spheres to unleash **3-Ball Grand Alignment Multiball** (`2X` scoring + `75,000` / `150,000` Ramp & Super Jackpots).
+  - **Dual Elevated Ramps & Solar Kickback**: Chain Left Eclipse Wireform and Right Comet Sapphire Ramp combos, spin the brass turbine, and hit `SOL` to arm the left outlane Solar Kickback.
+  - **Timewarden Ball Save & Plumb-Bob Tilt**: Active center drain post + rescue timer, plus directional table nudges with warning & tilt lockout.
+- **Procedural WebAudio & Controls (`sound-synth.js`, `input-controller.js`, `main.js`)**: Synthesized solenoids, bumper bells, spinner ratchet, kickback zap, and ramp sweeps; playable via keyboard or mouse/touch.
 
 ## Controls
 - `Z` / `ArrowLeft` / `A` (or click left half): Left Flipper
