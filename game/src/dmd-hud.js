@@ -1,11 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Amber Plasma DMD & Observatory Overlay HUD
- * Design discipline:
- *   - Compact top Art-Deco brass-framed Amber Plasma DMD (never obscures the 3D playfield!)
- *   - Ultra-readable high-contrast score digits, multiplier, ball counter, locks & SOLARIS orbs
- *   - Context-aware shooter lane power meter when ball rests at plunger
- *   - Translucent smoked-navy & gilded-brass End-of-Ball Bonus / Game Over & Rules modal card
- */
+// Chrono-Brass: Solaris Orrery 3D — Compact Amber Plasma DMD & Observatory Tally HUD
 
 const SOLARIS_CHARS = ['S', 'O', 'L', 'A', 'R', 'I', 'S'];
 
@@ -24,10 +17,7 @@ export class AmberDmdHud {
       ballLabel: document.getElementById('dmd-ball'),
       multBadge: document.getElementById('dmd-mult'),
       surgeBadge: document.getElementById('dmd-surge'),
-      lockOrbs: [
-        document.getElementById('dmd-lock-1'),
-        document.getElementById('dmd-lock-2'),
-      ],
+      lockOrbs: [document.getElementById('dmd-lock-1'), document.getElementById('dmd-lock-2')],
       solarisContainer: document.getElementById('dmd-solaris'),
       plungerWrap: document.getElementById('plunger-hud'),
       plungerFill: document.getElementById('plunger-fill'),
@@ -42,7 +32,6 @@ export class AmberDmdHud {
       btnReset: document.getElementById('btn-reset'),
     };
 
-    // Build 7 SOLARIS letter indicator pills inside DMD
     this.solarisPills = [];
     if (this.el.solarisContainer) {
       this.el.solarisContainer.innerHTML = '';
@@ -54,24 +43,15 @@ export class AmberDmdHud {
         this.solarisPills.push(span);
       }
     }
-
     this._bindButtons();
   }
 
   _bindButtons() {
-    if (this.el.btnRules) {
-      this.el.btnRules.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.toggleRules();
-      });
-    }
+    if (this.el.btnRules) this.el.btnRules.addEventListener('click', (e) => { e.stopPropagation(); this.toggleRules(); });
     if (this.el.btnMute) {
       this.el.btnMute.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.actions.onToggleMute) {
-          const muted = this.actions.onToggleMute();
-          this.setMutedState(muted);
-        }
+        if (this.actions.onToggleMute) this.setMutedState(this.actions.onToggleMute());
       });
     }
     if (this.el.btnReset) {
@@ -84,12 +64,8 @@ export class AmberDmdHud {
     if (this.el.modalPrimaryBtn) {
       this.el.modalPrimaryBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.rulesOpen) {
-          this.rulesOpen = false;
-          this.hideModal();
-        } else if (this.actions.onAdvanceModal) {
-          this.actions.onAdvanceModal();
-        }
+        if (this.rulesOpen) { this.rulesOpen = false; this.hideModal(); }
+        else if (this.actions.onAdvanceModal) this.actions.onAdvanceModal();
       });
     }
     if (this.el.modalSecondaryBtn) {
@@ -113,20 +89,14 @@ export class AmberDmdHud {
   }
 
   toggleRules(rulesEngine) {
-    if (this.rulesOpen) {
-      this.rulesOpen = false;
-      this.hideModal();
-      return false;
-    }
+    if (this.rulesOpen) { this.rulesOpen = false; this.hideModal(); return false; }
     this.rulesOpen = true;
     this.showRulesModal(rulesEngine);
     return true;
   }
 
   hideModal() {
-    if (this.el.modalBackdrop) {
-      this.el.modalBackdrop.classList.add('hidden');
-    }
+    if (this.el.modalBackdrop) this.el.modalBackdrop.classList.add('hidden');
   }
 
   showRulesModal(rules = null) {
@@ -134,30 +104,31 @@ export class AmberDmdHud {
     const score = rules ? rules.score.toLocaleString() : '0';
     const hi = rules ? rules.highScore.toLocaleString() : '185,000';
     this.el.modalBadge.textContent = 'OBSERVATORY TABLE GUIDE · CHRONO-BRASS 3D';
+    this.el.modalTitle.className = 'modal-title is-guide';
     this.el.modalTitle.textContent = 'SOLARIS ORRERY — SHOT MAP & RULES';
     this.el.modalBody.innerHTML = `
       <div class="modal-grid">
         <div class="modal-card">
           <h4>3-BALL ECLIPSE MULTIBALL</h4>
-          <p>Drop all <strong>4 Planetary Targets (I–IV)</strong> or complete either <strong>Sky-Ramp</strong> to light the center-left <strong>Orrery Lock Scoop</strong>. Lock 2 balls to unleash 3-Ball Multiball (<strong>2× All Scores</strong> + <strong>50K–100K Ramp Jackpots</strong>).</p>
+          <p>Lock 2 planets via the center-left <strong>Orrery Scoop</strong>, clearing all <strong>4 Planetary Targets (I–IV)</strong>, or spelling <strong>SOLARIS</strong> to unleash 3-Ball Multiball (<strong>2× All Scores</strong> + <strong>Ramp Jackpots</strong>).</p>
         </div>
         <div class="modal-card">
           <h4>DUAL SKY-RAMP COMBOS</h4>
-          <p>Shoot the <strong>Left Eclipse Ramp</strong> (cyan) from the Right or Upper-Right Flipper, and the <strong>Right Solstice Ramp</strong> (amber) from the Left Flipper. Chain alternating ramps within 7.5s for escalating <strong>Combo Multipliers</strong>.</p>
+          <p>Launch balls up the elevated <strong>Eclipse (cyan)</strong> and <strong>Solstice (amber)</strong> Sky-Ramps from main or upper flippers. Chain ramps within 7.5s for escalating combos and <strong>Cross-Orbit bonuses</strong>.</p>
         </div>
         <div class="modal-card">
           <h4>SKILL SHOT &amp; 8× MULTIPLIER</h4>
-          <p>Plunge softly into the flashing top <strong>S-O-L Lane</strong> for <strong>+30,000</strong>. Flip during travel to shift lane lights (Lane Change) and advance <strong>2× → 4× → 6× → 8×</strong>.</p>
+          <p>Pull plunger into the cyan <strong>72–86% zone</strong> to drop into the pulsing top <strong>S-O-L Lane</strong> for <strong>+30,000</strong> and immediate multiplier advance (<strong>2× → 4× → 6× → 8×</strong>).</p>
         </div>
         <div class="modal-card">
-          <h4>SOLAR SURGE [B] &amp; CONTROL</h4>
-          <p>Press <strong>B</strong> to activate <strong>Solar Surge (1.6× volatile pool)</strong>, then bank it via any Sky-Ramp or Lock Scoop! Hold a flipper up to <strong>Live-Cradle</strong> the steel ball and aim precision shots.</p>
+          <h4>SOLAR SURGE [B] RISK-REWARD</h4>
+          <p>Press <strong>B</strong> to divert scoring into <strong>30% instant + 150% volatile pool</strong> (<strong>1.8×</strong> if banked via Sky-Ramp, Lock Scoop, or <strong>B</strong> — <strong>pool lost on unsaved drain!</strong>).</p>
         </div>
       </div>
       <div class="modal-footer-strip">
-        <span>CURRENT SCORE: <strong>${score}</strong></span>
-        <span>HIGH SCORE: <strong>${hi}</strong></span>
-        <span>CONTROLS: <strong>Z / ←</strong> Left · <strong>/ / →</strong> Right + Upper · <strong>SPACE</strong> Plunger · <strong>SHIFT</strong> Nudge</span>
+        <span>SCORE: <strong>${score}</strong></span>
+        <span>HIGH: <strong>${hi}</strong></span>
+        <span><strong>Z/←</strong> Left · <strong>//→</strong> Right+Upper · <strong>SPACE</strong> Plunger · <strong>SHIFT</strong> Nudge</span>
       </div>
     `;
     this.el.modalPrimaryBtn.textContent = 'RESUME TABLE [H]';
@@ -165,56 +136,47 @@ export class AmberDmdHud {
     this.el.modalBackdrop.classList.remove('hidden');
   }
 
+  // Bold high-contrast single-column Observatory Scoreboard (crisp even at 256x160 thumbnail scale!)
   showBonusModal(summary) {
     this.rulesOpen = false;
     const isOver = summary.isGameOver;
-    const ts = summary.totalStats || summary;
+    const stats = isOver && summary.totalStats ? summary.totalStats : summary;
+    const isNewHi = summary.score >= summary.highScore && summary.score > 0;
+
     this.el.modalBadge.textContent = isOver
-      ? 'FINAL OBSERVATORY TALLY · FULL GAME STATS (3 BALLS)'
+      ? 'FINAL OBSERVATORY TALLY · 3 BALLS COMPLETE'
       : `END OF BALL ${summary.ballNumber} OF ${summary.maxBalls} · BONUS COUNT`;
+    this.el.modalTitle.className = 'modal-title';
     this.el.modalTitle.textContent = isOver
-      ? `FINAL SCORE: ${summary.score.toLocaleString()}`
+      ? summary.score.toLocaleString()
       : summary.tilted
-        ? 'PLUMB-BOB TILT — BONUS FORFEITED'
-        : `BALL ${summary.ballNumber} BONUS: +${summary.totalBonus.toLocaleString()}`;
+        ? 'PLUMB-BOB TILT'
+        : `+${summary.totalBonus.toLocaleString()} BONUS`;
 
     const multLine = summary.tilted
-      ? '<span class="bonus-warn">TILTED · 0 BONUS</span>'
+      ? '<span class="bonus-warn">TILTED · BONUS FORFEITED</span>'
       : `<span>${summary.baseBonus.toLocaleString()} × <strong>${summary.bonusMult}X</strong> = <strong>+${summary.totalBonus.toLocaleString()}</strong></span>`;
 
-    // On Game Over show complete 3-ball career totals + exact Ball 3 bonus formula; on Ball 1/2 show exact Ball rows
-    const rowsHtml = isOver
-      ? `
-          <div class="bonus-row"><span>Total Jewel Pop Bumper Hits</span><strong>${ts.bumperHits} Hits</strong></div>
-          <div class="bonus-row"><span>Total Sky-Ramps (Best Combo ×${ts.maxCombo})</span><strong>${ts.rampsCompleted} Ramps</strong></div>
-          <div class="bonus-row"><span>Total Planetary Drop Targets</span><strong>${ts.dropTargets} Targets</strong></div>
-          <div class="bonus-row"><span>Orrery Locks &amp; Multiball Jackpots</span><strong>${ts.orreryLocks} Locks · ${ts.jackpots} JP</strong></div>
-          <div class="bonus-row bonus-total"><span>Ball ${summary.ballNumber} Multiplier Bonus</span>${multLine}</div>
-        `
-      : `
-          <div class="bonus-row"><span>Jewel Pop Bumper Hits</span><strong>${summary.bumperHits} × 1,000 = ${(summary.bumperHits * 1000).toLocaleString()}</strong></div>
-          <div class="bonus-row"><span>Elevated Sky-Ramps (Max Combo ×${summary.maxCombo})</span><strong>${summary.rampsCompleted} × 8,500 = ${(summary.rampsCompleted * 8500).toLocaleString()}</strong></div>
-          <div class="bonus-row"><span>Planetary Drop Targets Cleared</span><strong>${summary.dropTargets} × 3,500 = ${(summary.dropTargets * 3500).toLocaleString()}</strong></div>
-          <div class="bonus-row"><span>Orrery Locks &amp; Multiball Jackpots</span><strong>${summary.orreryLocks} Locks · ${summary.jackpots} JP = ${(summary.orreryLocks * 10000 + summary.jackpots * 15000).toLocaleString()}</strong></div>
-          <div class="bonus-row bonus-total"><span>Playfield Multiplier Bonus</span>${multLine}</div>
-        `;
+    const surgeNote = summary.lostSurge > 0
+      ? `<div class="tally-sub-warn">UNBANKED SURGE LOST: -${summary.lostSurge.toLocaleString()}</div>`
+      : '';
 
     this.el.modalBody.innerHTML = `
-      <div class="bonus-layout">
-        <div class="bonus-table">${rowsHtml}</div>
-        <div class="bonus-tips">
-          <h4>NEXT SHOT PRIORITY</h4>
-          <ul>
-            <li><strong>Skill Shot:</strong> 70% spring pull into the pulsing top S-O-L lane (+30K).</li>
-            <li><strong>Multiball:</strong> Lock 2 planets via Scoop, Drop Bank or SOLARIS for 3-Ball Chaos!</li>
-            <li><strong>Solar Surge [B]:</strong> Risk 1.6× pool &amp; bank via either Sky-Ramp!</li>
-          </ul>
-          <div class="bonus-score-box">
-            <div><small>TOTAL SCORE</small><strong>${summary.score.toLocaleString()}</strong></div>
-            <div><small>HIGH SCORE</small><strong>${summary.highScore.toLocaleString()}</strong></div>
-          </div>
-        </div>
+      <div class="tally-hero-meta">
+        <span class="tally-pill">${isNewHi ? 'NEW RECORD' : 'HIGH SCORE'} · ${summary.highScore.toLocaleString()}</span>
+        ${!isOver ? `<span class="tally-pill is-score">TOTAL · ${summary.score.toLocaleString()}</span>` : ''}
       </div>
+      <div class="tally-metrics">
+        <div class="metric-box"><small>SKY-RAMPS</small><strong>${stats.rampsCompleted}</strong><span>MAX ×${stats.maxCombo}</span></div>
+        <div class="metric-box"><small>JACKPOTS</small><strong>${stats.jackpots}</strong><span>${stats.orreryLocks} LOCKS</span></div>
+        <div class="metric-box"><small>TARGETS</small><strong>${stats.dropTargets}</strong><span>PLANETS</span></div>
+        <div class="metric-box"><small>BUMPERS</small><strong>${stats.bumperHits}</strong><span>JEWELS</span></div>
+      </div>
+      <div class="bonus-row bonus-total">
+        <span>Ball ${summary.ballNumber} Multiplier Bonus</span>
+        ${multLine}
+      </div>
+      ${surgeNote}
     `;
     this.el.modalPrimaryBtn.textContent = isOver ? 'PLAY AGAIN [SPACE]' : `LAUNCH BALL ${summary.ballNumber + 1} [SPACE]`;
     this.el.modalSecondaryBtn.textContent = 'TABLE RULES [H]';
@@ -241,7 +203,8 @@ export class AmberDmdHud {
       this.el.surgeBadge.textContent = 'BALL BONUS';
       this.el.surgeBadge.className = 'dmd-chip is-surge';
     } else if (rules.multiballActive) {
-      this.el.surgeBadge.textContent = '3-BALL';
+      const liveBalls = Math.max(2, physics.balls.length);
+      this.el.surgeBadge.textContent = `${liveBalls}-BALL`;
       this.el.surgeBadge.className = 'dmd-chip is-hot';
     } else if (rules.surgeActive) {
       this.el.surgeBadge.textContent = `SURGE +${rules.surgeBank.toLocaleString()}`;
@@ -254,16 +217,12 @@ export class AmberDmdHud {
       this.el.surgeBadge.className = 'dmd-chip';
     }
 
-    // Lock status pips
     this.el.lockOrbs[0].classList.toggle('is-lit', rules.lockedBalls >= 1 || rules.multiballActive);
     this.el.lockOrbs[1].classList.toggle('is-lit', rules.lockedBalls >= 2 || rules.multiballActive);
-
-    // SOLARIS 7-letter indicator strip
     for (let i = 0; i < this.solarisPills.length; i++) {
       this.solarisPills[i].classList.toggle('is-lit', rules.solarisLit[i] || rules.multiballActive);
     }
 
-    // Live DMD Callout Marquee
     let mainMsg = rules.calloutText;
     let subMsg = rules.calloutSub;
     if (paused) {
@@ -275,15 +234,13 @@ export class AmberDmdHud {
         subMsg = 'SHOOT SKY-RAMPS FOR JACKPOT · 2X ALL SCORES';
       } else if (physics.hasBallInShooter()) {
         mainMsg = 'BALL READY IN PLUNGER';
-        subMsg = 'HOLD SPACE OR DRAG PLUNGER · AIM LIT S-O-L LANE';
+        subMsg = 'PULL 72-86% FOR SKILL SHOT (+30,000)';
       } else if (rules.rampComboCount > 0) {
         mainMsg = `SKY-RAMP COMBO x${rules.rampComboCount}`;
         subMsg = 'CHAIN OPPOSITE SKY-RAMP FOR CROSS-ORBIT BONUS!';
       } else {
         mainMsg = 'SOLARIS ORRERY 3D';
-        subMsg = rules.lockLit
-          ? 'ORRERY LOCK LIT — SHOOT CENTER-LEFT SCOOP!'
-          : 'SHOOT SKY-RAMPS & 4 PLANETARY DROP TARGETS';
+        subMsg = rules.lockLit ? 'ORRERY LOCK LIT — SHOOT CENTER-LEFT SCOOP!' : 'SHOOT SKY-RAMPS & 4 PLANETARY TARGETS';
       }
     }
     const calloutKey = `${mainMsg}|${subMsg}`;
@@ -293,12 +250,10 @@ export class AmberDmdHud {
       this.el.calloutSub.textContent = subMsg;
     }
 
-    // Context-aware shooter lane power meter
     const showPlunger = rules.phase === 'playing' && physics.hasBallInShooter();
     this.el.plungerWrap.classList.toggle('hidden', !showPlunger);
     if (showPlunger) {
-      const pct = Math.round(physics.plungerPull * 100);
-      this.el.plungerFill.style.height = `${pct}%`;
+      this.el.plungerFill.style.height = `${Math.round(physics.plungerPull * 100)}%`;
     }
   }
 }

@@ -1,8 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — 600Hz Sub-Stepped Swept CCD Physics Engine
- * 10 sub-steps per 60Hz frame, tapered rotating flippers with live-cradle damping,
- * true 3D elevated Sky-Ramp spline gravity, height-aware multiball collisions, nudge & tilt.
- */
+// Chrono-Brass: Solaris Orrery 3D — 600Hz Sub-Stepped Pinball Physics Engine
 
 const GRAVITY_Z = 25.8;
 const ROLL_DRAG = 0.08;
@@ -120,7 +116,8 @@ export class PinballPhysicsWorld {
     let launched = false;
     for (const b of this.balls) {
       if (b.inShooter && b.z > D.plungerRestZ - 2.2) {
-        b.vz = -(16.5 + pull * 23.2);
+        // Calibrated curve: <52% returns cleanly for retry; 68%..84% hits top S-O-L Skill Shot lanes!
+        b.vz = -(21.2 + pull * 19.6);
         b.vx = (Math.random() - 0.5) * 0.20;
         launched = true;
       }
@@ -132,15 +129,15 @@ export class PinballPhysicsWorld {
   hasBallInShooter() { return this.balls.some((b) => b.inShooter && b.z > 8.0); }
 
   nudge(dirX = 0, dirZ = -1) {
-    if (this.tilted || this.nudgeCooldown > 0 || this.balls.length === 0) return false;
+    if (this.tilted || this.nudgeCooldown > 0) return false;
+    const liveBalls = this.balls.filter((b) => !b.ramp && !b.captured && !b.inShooter);
+    if (liveBalls.length === 0) return false;
     this.nudgeCooldown = 0.24;
     this.tiltHeat += 1.05;
     const len = Math.hypot(dirX, dirZ) || 1;
     const nx = dirX / len;
     const nz = dirZ / len;
-    for (const b of this.balls) {
-      if (!b.ramp && !b.captured && !b.inShooter) { b.vx += nx * 3.4; b.vz += nz * 2.8; }
-    }
+    for (const b of liveBalls) { b.vx += nx * 3.4; b.vz += nz * 2.8; }
     if (this.tiltHeat >= 3.25) {
       this.tilted = true;
       for (const fs of this.flipperStates) fs.pressed = false;
@@ -243,7 +240,11 @@ export class PinballPhysicsWorld {
         drained.push(b);
       }
     }
-    for (const b of drained) if (this.cb.onBallDrain) this.cb.onBallDrain(b);
+    // Atomic single-frame drain handoff: never splits simultaneous multi-ball drains into duplicate tallies!
+    if (drained.length > 0) {
+      if (this.cb.onBallsDrained) this.cb.onBallsDrained(drained);
+      else if (this.cb.onBallDrain) this.cb.onBallDrain(drained[drained.length - 1]);
+    }
   }
 
   _stepFlippers(dt) {
@@ -310,9 +311,14 @@ export class PinballPhysicsWorld {
     b.spinX += (b.vz * dt) / R;
     b.spinZ -= (b.vx * dt) / R;
 
-    if (b.inShooter && b.z < -7.55) b.inShooter = false;
+    // Only clear inShooter once the ball crosses past the angled shooter throat gate into the main arch!
     if (b.inShooter) {
-      const floorZ = D.plungerRestZ + this.plungerPull * 1.45;
+      const g = this.geo.oneWayGates[0];
+      const pastGate = (b.x - g.ax) * g.allowNx + (b.z - g.az) * g.allowNz;
+      if (pastGate > R + 0.12) b.inShooter = false;
+    }
+    if (b.inShooter) {
+      const floorZ = D.plungerRestZ + this.plungerPull * 1.35;
       if (b.z + R > floorZ) {
         b.z = floorZ - R;
         if (b.vz > 0) b.vz = -b.vz * 0.22;

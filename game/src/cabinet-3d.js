@@ -1,9 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Full-Frame Three.js Widebody Pinball Cabinet
- * Renders walnut & brushed-brass widebody cabinet, full-coverage celestial playfield,
- * spinning 3D Brass Orrery toy, twin elevated illuminated glass Sky-Ramps with LED ribs,
- * 3 faceted jewel Pop Bumpers, 4 retracting Drop Targets, Lock Scoop, 3 Flippers, Plunger & Drain.
- */
+// Chrono-Brass: Solaris Orrery 3D — Full-Frame Three.js Widebody Pinball Cabinet
 
 import * as THREE from 'three';
 import {
@@ -12,6 +7,7 @@ import {
   createBrushedBrassTexture,
   createDropTargetTexture,
   createPlayfieldTextures,
+  createSlingshotTexture,
   createStudioEnvMap,
   createWalnutWoodTexture,
 } from './playfield-textures.js';
@@ -34,10 +30,10 @@ export class PinballCabinet3D {
     this.envMap = createStudioEnvMap(this.renderer);
     this.scene.environment = this.envMap;
 
-    // Tight full-frame widebody framing: top ramp arches, S-O-L, Drain & Helical Brass Spring all cleanly in frame!
-    this.baseCamPos = new THREE.Vector3(0.68, 17.6, 24.4);
-    this.baseLookAt = new THREE.Vector3(0.68, -0.40, 0.58);
-    this.camera = new THREE.PerspectiveCamera(35.8, 16 / 10, 0.5, 140);
+    // Hero widebody framing: BOTH soaring Sky-Ramp crests cleanly below DMD + full Drain & Brass Spring below!
+    this.baseCamPos = new THREE.Vector3(0.68, 17.8, 24.8);
+    this.baseLookAt = new THREE.Vector3(0.68, -0.40, 0.10);
+    this.camera = new THREE.PerspectiveCamera(36.6, 16 / 10, 0.5, 140);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.baseLookAt);
 
@@ -53,17 +49,17 @@ export class PinballCabinet3D {
     this.materials = {
       playfield: new THREE.MeshStandardMaterial({ map: pfTex.colorMap, roughnessMap: pfTex.roughnessMap, roughness: 0.22, metalness: 0.14 }),
       walnut: new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.36, metalness: 0.08 }),
-      brass: new THREE.MeshStandardMaterial({ map: brassTex, color: 0xf6cf74, roughness: 0.22, metalness: 0.88 }),
-      chrome: new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.07, metalness: 0.96 }),
+      brass: new THREE.MeshStandardMaterial({ map: brassTex, color: 0xe6b64e, roughness: 0.24, metalness: 0.92, envMapIntensity: 1.55 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.06, metalness: 0.98, envMapIntensity: 1.75 }),
       steelBall: new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        emissive: 0x3a4c6e,
-        emissiveIntensity: 0.24,
-        roughness: 0.05,
-        metalness: 0.94,
+        emissive: 0x1e2c46,
+        emissiveIntensity: 0.16,
+        roughness: 0.04,
+        metalness: 0.96,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        envMapIntensity: 1.75,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: 2.1,
       }),
       backglass: new THREE.MeshStandardMaterial({ map: backglassTex, emissiveMap: backglassTex, emissive: 0xffd280, emissiveIntensity: 0.98, roughness: 0.2 }),
       apronPlaque: new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.26, metalness: 0.42 }),
@@ -171,6 +167,7 @@ export class PinballCabinet3D {
     const gate = this.geo.oneWayGates[0];
     const bar = this._addMesh(new THREE.CylinderGeometry(0.05, 0.05, Math.hypot(gate.bx - gate.ax, gate.bz - gate.az), 8), this.materials.chrome, (gate.ax + gate.bx) * 0.5, 0.68, (gate.az + gate.bz) * 0.5);
     bar.rotation.z = Math.PI / 2;
+    bar.rotation.y = -Math.atan2(gate.bz - gate.az, gate.bx - gate.ax);
 
     const postCapGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.72, 14);
     const postRingGeo = new THREE.TorusGeometry(0.20, 0.075, 10, 18);
@@ -363,8 +360,15 @@ export class PinballCabinet3D {
 
       const capGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05 });
       capGeo.rotateX(-Math.PI / 2);
-      const col = sl.side === 'left' ? 0x0088cc : 0xd46a00;
-      const capMat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.16, clearcoat: 0.95 });
+      const col = sl.side === 'left' ? 0x0e78b8 : 0xc85e0a;
+      const capMat = new THREE.MeshPhysicalMaterial({
+        map: createSlingshotTexture(sl.side),
+        emissive: col,
+        emissiveIntensity: 0.22,
+        roughness: 0.20,
+        metalness: 0.14,
+        clearcoat: 0.95,
+      });
       this._addMesh(capGeo, capMat, 0, 0.56, 0, true);
 
       // Ornate brass corner acorn nuts on top of each slingshot plastic
@@ -444,7 +448,7 @@ export class PinballCabinet3D {
     const h = Math.max(240, height);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = Math.max(33.5, 35.8 - Math.max(0, (w / h - 1.58) * 3.0));
+    this.camera.fov = Math.max(34.5, 36.6 - Math.max(0, (w / h - 1.58) * 3.0));
     this.camera.updateProjectionMatrix();
   }
 

@@ -1,14 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Low-Latency Input Controller & Fixed-Step Loop
- * Controls:
- *   - Z / ArrowLeft / A : Left Main Flipper + Left Lane Change
- *   - / / ArrowRight / D : Right Main Flipper + Upper-Right Mini-Flipper + Right Lane Change
- *   - Space / ArrowDown / Enter : Pull & Release Spring Plunger (or advance modal)
- *   - Shift / X / ArrowUp / Q / E : Directional Table Nudge (with Tilt warning)
- *   - B : Activate / Bank Solar Surge Mode
- *   - H : Toggle Rules & Shot Map | M : Mute | P : Pause | R : New Game
- *   - Mouse / Touch : Left half = Left Flipper, Right half = Right Flipper, Drag lower-right = Plunger
- */
+// Chrono-Brass: Solaris Orrery 3D — Low-Latency Input Controller & Fixed-Step Loop
 
 export class PinballControlsLoop {
   constructor({ canvas, physics, rules, cabinet, vfx, audio, hud }) {
@@ -29,8 +19,8 @@ export class PinballControlsLoop {
 
     this.leftKeys = new Set();
     this.rightKeys = new Set();
+    this.activePointers = new Map();
     this.plungerDrag = null;
-    this.pointerFlipSide = null;
 
     this._bindEvents();
   }
@@ -43,10 +33,15 @@ export class PinballControlsLoop {
       this.cabinet.resize(window.innerWidth, window.innerHeight);
     });
 
-    // Mouse / Pointer Playability on the 3D Canvas
     this.canvas.addEventListener('pointerdown', (e) => this._onPointerDown(e));
     window.addEventListener('pointermove', (e) => this._onPointerMove(e));
-    window.addEventListener('pointerup', () => this._onPointerUp());
+    window.addEventListener('pointerup', (e) => this._onPointerUp(e));
+    window.addEventListener('pointercancel', (e) => this._onPointerUp(e));
+  }
+
+  _hasPointerSide(side) {
+    for (const s of this.activePointers.values()) if (s === side) return true;
+    return false;
   }
 
   _isLeftKey(code) {
@@ -150,13 +145,13 @@ export class PinballControlsLoop {
     const code = e.code;
     if (code === 'KeyZ' || code === 'ArrowLeft' || code === 'KeyA') {
       this.leftKeys.delete(code);
-      if (this.leftKeys.size === 0 && this.pointerFlipSide !== 'left') {
+      if (this.leftKeys.size === 0 && !this._hasPointerSide('left')) {
         this.physics.setFlipperInput('left', false);
       }
     }
     if (this._isRightKey(code)) {
       this.rightKeys.delete(code);
-      if (this.rightKeys.size === 0 && this.pointerFlipSide !== 'right') {
+      if (this.rightKeys.size === 0 && !this._hasPointerSide('right')) {
         this.physics.setFlipperInput('right', false);
       }
     }
@@ -173,41 +168,37 @@ export class PinballControlsLoop {
     const nx = (e.clientX - rect.left) / rect.width;
     const ny = (e.clientY - rect.top) / rect.height;
 
-    // Lower-right zone drags the analog spring plunger when a ball awaits launch
     if (this.physics.hasBallInShooter() && nx > 0.68 && ny > 0.52) {
-      this.plungerDrag = { startY: e.clientY };
+      this.plungerDrag = { pointerId: e.pointerId, startY: e.clientY };
       this.physics.setPlungerPullDirect(0.18);
       return;
     }
 
-    if (nx < 0.5) {
-      this.pointerFlipSide = 'left';
-      this.physics.setFlipperInput('left', true);
-      this.rules.cycleTopLanes('left');
-    } else {
-      this.pointerFlipSide = 'right';
-      this.physics.setFlipperInput('right', true);
-      this.rules.cycleTopLanes('right');
-    }
+    const side = nx < 0.5 ? 'left' : 'right';
+    this.activePointers.set(e.pointerId, side);
+    this.physics.setFlipperInput(side, true);
+    this.rules.cycleTopLanes(side);
   }
 
   _onPointerMove(e) {
-    if (!this.plungerDrag) return;
+    if (!this.plungerDrag || this.plungerDrag.pointerId !== e.pointerId) return;
     const delta = Math.max(0, e.clientY - this.plungerDrag.startY);
     this.physics.setPlungerPullDirect(Math.min(1, 0.18 + delta / 145));
   }
 
-  _onPointerUp() {
-    if (this.plungerDrag) {
+  _onPointerUp(e) {
+    if (this.plungerDrag && this.plungerDrag.pointerId === e.pointerId) {
       this.plungerDrag = null;
       this.physics.releasePlunger();
     }
-    if (this.pointerFlipSide === 'left') {
-      this.pointerFlipSide = null;
-      if (this.leftKeys.size === 0) this.physics.setFlipperInput('left', false);
-    } else if (this.pointerFlipSide === 'right') {
-      this.pointerFlipSide = null;
-      if (this.rightKeys.size === 0) this.physics.setFlipperInput('right', false);
+    const side = this.activePointers.get(e.pointerId);
+    if (side) {
+      this.activePointers.delete(e.pointerId);
+      if (side === 'left' && this.leftKeys.size === 0 && !this._hasPointerSide('left')) {
+        this.physics.setFlipperInput('left', false);
+      } else if (side === 'right' && this.rightKeys.size === 0 && !this._hasPointerSide('right')) {
+        this.physics.setFlipperInput('right', false);
+      }
     }
   }
 
@@ -221,7 +212,7 @@ export class PinballControlsLoop {
   _releaseAllInputs() {
     this.leftKeys.clear();
     this.rightKeys.clear();
-    this.pointerFlipSide = null;
+    this.activePointers.clear();
     this.plungerDrag = null;
     this.physics.setFlipperInput('left', false);
     this.physics.setFlipperInput('right', false);

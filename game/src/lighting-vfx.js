@@ -1,12 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Dynamic Lighting, Insert Matrix & Particle VFX
- * Manages:
- *   - Studio GI lights + directional shadow caster (making Sky-Ramp balls cast real 3D shadows!)
- *   - Dynamic PointLight pool (Ruby/Amber/Emerald bumpers, Orrery sun core, action burst light)
- *   - 30+ Backlit Physical Playfield Insert Lenses showing exact live game state
- *   - Glowing 3D Ball Speed Comet Trails & Impact Spark Bursts + Expanding Shock Rings
- *   - Multiball chromatic light show & cabinet micro-shake impulse system
- */
+// Chrono-Brass: Solaris Orrery 3D — Dynamic Lighting, Insert Matrix & Particle VFX
 
 import * as THREE from 'three';
 import { createInsertGlyphTexture } from './playfield-textures.js';
@@ -349,22 +341,23 @@ export class LightingVfxSystem {
       r.mat.opacity = (1 - prog) * 0.58;
     }
 
-    // 6. Update glowing 3D Ball Speed Comet Trails
+    // Sleek restrained ball speed trails (max 5 beads per ball so multiball steel spheres read cleanly!)
     let idx = 0;
     for (const b of physics.balls) {
       if (b.captured || b.inShooter) continue;
       const spd = Math.hypot(b.vx, b.vz);
-      if (spd < 5.0 && !b.ramp) continue;
+      if (spd < 6.0 && !b.ramp) continue;
       const len = b.trail.length;
-      for (let i = 0; i < len - 1 && idx < this.trailPool.length; i += 2) {
+      const start = Math.max(0, len - 10);
+      for (let i = start; i < len - 1 && idx < this.trailPool.length; i += 2) {
         const pt = b.trail[i];
-        const frac = (i + 1) / len;
+        const frac = (i - start + 1) / Math.max(1, len - start);
         const item = this.trailPool[idx++];
         item.mesh.visible = true;
         item.mesh.position.set(pt.x, pt.y, pt.z);
-        item.mesh.scale.setScalar(0.28 + frac * 0.68);
-        item.mat.color.setHex(pt.onRamp ? 0x38e8ff : rules.multiballActive ? 0xff70a6 : 0xffc857);
-        item.mat.opacity = frac * (pt.onRamp ? 0.62 : 0.42);
+        item.mesh.scale.setScalar(pt.onRamp ? 0.22 + frac * 0.36 : 0.14 + frac * 0.24);
+        item.mat.color.setHex(pt.onRamp ? 0x38e8ff : 0xffc857);
+        item.mat.opacity = frac * (pt.onRamp ? 0.56 : 0.28);
       }
     }
     while (idx < this.trailPool.length) {

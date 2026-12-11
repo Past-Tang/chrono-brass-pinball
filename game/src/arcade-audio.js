@@ -1,13 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Procedural Web Audio API Pinball Synthesizer
- * Zero external sound files! Synthesizes tactile electromechanical & celestial cues:
- *   - Crisp flipper solenoid snap-clack
- *   - Ruby/Amber/Emerald jewel pop bumper bell chimes + thump
- *   - Slingshot rubber snap + drop target mechanical thunk
- *   - Sky-Ramp brass harmonic ascension sweep & completion fanfare
- *   - Mechanical spinner clicks, spring plunger tension release, Orrery Lock chord
- *   - 3-Ball Eclipse Multiball organ fanfare, Solar Kickback zap & Drain descend
- */
+// Chrono-Brass: Solaris Orrery 3D — Procedural Web Audio API Pinball Synthesizer
 
 export class ArcadeAudioSynth {
   constructor() {
@@ -140,6 +131,13 @@ export class ArcadeAudioSynth {
     const notes = [392, 494, 587, 784];
     notes.forEach((n, idx) => {
       this._tone(n, n, 0.38, 'triangle', 0.24, idx * 0.06);
+    });
+  }
+
+  playJackpotFanfare(isSuper = false) {
+    const notes = isSuper ? [523, 659, 784, 1046, 1318, 1568] : [440, 554, 659, 880, 1108];
+    notes.forEach((n, idx) => {
+      this._tone(n, n * 1.015, 0.34, 'triangle', 0.28, idx * 0.048);
     });
   }
 

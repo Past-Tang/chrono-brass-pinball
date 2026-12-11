@@ -1,8 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Procedural High-Res CanvasTexture Factory
- * Produces Art-Deco celestial playfield art, glossy roughness map, walnut wood grain,
- * brushed brass, stained-glass backglass, glowing backlit insert glyphs & bright chrome studio EnvMap.
- */
+// Chrono-Brass: Solaris Orrery 3D — Procedural High-Res PBR CanvasTexture Factory
 
 import * as THREE from 'three';
 
@@ -171,6 +167,17 @@ export function createPlayfieldTextures(geometry) {
   drawBanner(-1.95, -3.50, 'ORRERY LOCK', '#18f0c0', -0.04, 136);
   drawBanner(0.0, 4.75, 'MULTIPLIER', '#ffd166', 0, 142);
 
+  // Subtle dark velvet calm backdrop behind the Spinning 3D Brass Orrery so gold rings & steel balls pop!
+  const oc = toC(geometry.lockScoop.orreryCenter.x, geometry.lockScoop.orreryCenter.z);
+  const orrCalm = ctx.createRadialGradient(oc.cx, oc.cy, 20, oc.cx, oc.cy, 195);
+  orrCalm.addColorStop(0.0, 'rgba(6, 11, 24, 0.72)');
+  orrCalm.addColorStop(0.62, 'rgba(7, 14, 30, 0.42)');
+  orrCalm.addColorStop(1.0, 'rgba(7, 14, 30, 0.0)');
+  ctx.fillStyle = orrCalm;
+  ctx.beginPath();
+  ctx.arc(oc.cx, oc.cy, 195, 0, Math.PI * 2);
+  ctx.fill();
+
   // Illuminated Halos under the 3 Faceted Jewel Pop Bumpers
   for (const bm of geometry.bumpers) {
     const p = toC(bm.x, bm.z);
@@ -250,8 +257,14 @@ export function createPlayfieldTextures(geometry) {
     ctx.restore();
   }
 
+  // Varied clearcoat roughness map: waxed glossy deck (#242424) with matte velvet zone beneath the Orrery (#6c6c6c)
   const { canvas: roughCanvas, ctx: rctx } = makeCanvas(256, 512);
-  rctx.fillStyle = '#323232';
+  rctx.fillStyle = '#262626';
+  rctx.fillRect(0, 0, 256, 512);
+  const rOrr = rctx.createRadialGradient(oc.cx * 0.25, oc.cy * (512 / PF_H), 6, oc.cx * 0.25, oc.cy * (512 / PF_H), 56);
+  rOrr.addColorStop(0, '#727272');
+  rOrr.addColorStop(1, 'rgba(38,38,38,0)');
+  rctx.fillStyle = rOrr;
   rctx.fillRect(0, 0, 256, 512);
 
   const colorMap = new THREE.CanvasTexture(colorCanvas);
@@ -434,38 +447,63 @@ export function createDropTargetTexture(numeral, hexColor) {
   return tex;
 }
 
+export function createSlingshotTexture(side) {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  const isLeft = side === 'left';
+  const g = ctx.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, isLeft ? '#0b3a66' : '#6e2806');
+  g.addColorStop(0.55, isLeft ? '#157ab8' : '#c8600e');
+  g.addColorStop(1, isLeft ? '#072240' : '#4a1804');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  // Crisp Art-Deco gilded chevrons & sunburst stripes so slingshots read as detailed screen-printed plastics
+  ctx.strokeStyle = 'rgba(255, 224, 140, 0.82)';
+  ctx.lineWidth = 5;
+  for (let i = -2; i < 10; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 36, 0);
+    ctx.lineTo(i * 36 + 110, 256);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#ffd778';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 236, 236);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(0.32, 0.32);
+  return tex;
+}
+
 export function createStudioEnvMap(renderer) {
   const { canvas, ctx } = makeCanvas(512, 256);
-  // High-luminance liquid-silver studio dome (eliminates dark equatorial band on steel pinballs!)
+  // Crisp high-contrast silver-chrome studio dome: bright top sky, narrow dark metallic horizon band, silver lower bounce!
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0.0, '#ffffff');
-  bg.addColorStop(0.24, '#e4f0ff');
-  bg.addColorStop(0.45, '#7e98c2');
-  bg.addColorStop(0.55, '#fff0cc');
-  bg.addColorStop(0.75, '#5a7299');
-  bg.addColorStop(1.0, '#36486b');
+  bg.addColorStop(0.0, '#f4f8ff');
+  bg.addColorStop(0.26, '#9cb6dc');
+  bg.addColorStop(0.44, '#101a34');
+  bg.addColorStop(0.52, '#ffe09c');
+  bg.addColorStop(0.68, '#536c96');
+  bg.addColorStop(1.0, '#223150');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Dual soft white horizontal studio light strips + accent orbs for mirror-mercury steel sheen
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-  ctx.fillRect(0, 42, 512, 22);
-  ctx.fillStyle = 'rgba(255, 248, 228, 0.52)';
-  ctx.fillRect(0, 140, 512, 18);
+  // Sharp asymmetric studio softboxes for liquid-chrome pinball pop + burnished brass luster
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(46, 20, 152, 46);
+  ctx.fillStyle = '#d4f6ff';
+  ctx.fillRect(348, 34, 108, 28);
+  ctx.fillStyle = '#ffe9ac';
+  ctx.fillRect(184, 126, 134, 18);
 
-  for (const o of [
-    { x: 105, y: 50, r: 66, col: 'rgba(255,255,255,0.98)' },
-    { x: 270, y: 42, r: 78, col: 'rgba(224,250,255,0.95)' },
-    { x: 425, y: 60, r: 62, col: 'rgba(255,232,172,0.95)' },
-  ]) {
-    const gr = ctx.createRadialGradient(o.x, o.y, 4, o.x, o.y, o.r);
-    gr.addColorStop(0, o.col);
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const keyOrb = ctx.createRadialGradient(122, 44, 6, 122, 44, 76);
+  keyOrb.addColorStop(0, 'rgba(255,255,255,1)');
+  keyOrb.addColorStop(0.55, 'rgba(232,246,255,0.68)');
+  keyOrb.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = keyOrb;
+  ctx.beginPath();
+  ctx.arc(122, 44, 76, 0, Math.PI * 2);
+  ctx.fill();
 
   const equirect = new THREE.CanvasTexture(canvas);
   equirect.mapping = THREE.EquirectangularReflectionMapping;

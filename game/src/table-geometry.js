@@ -1,7 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Widebody Pinball Table Geometry
- * World coordinates (1:1 with Three.js): x in [-6.50..7.90], y >= 0, z in [-13.00..13.00]
- */
+// Chrono-Brass: Solaris Orrery 3D — Widebody Pinball Table Geometry (1:1 Three.js world space)
 
 export const TABLE_DIMS = Object.freeze({
   playfieldMinX: -6.50,
@@ -103,8 +100,8 @@ export function createTableGeometry() {
     ...polylineToSegments(sampleEllipticalArc(D.archCenterX, D.archCenterZ, D.archRadiusX, D.archRadiusZ, 0, Math.PI, 36), 'outer-arch', 0.52),
     ...polylineToSegments([{ x: -6.50, z: -6.60 }, { x: -6.50, z: 9.45 }, { x: -1.85, z: 12.15 }, { x: -1.85, z: 12.90 }], 'outer-left', 0.50),
     ...polylineToSegments([{ x: 7.90, z: -6.60 }, { x: 7.90, z: 12.25 }, { x: 6.72, z: 12.25 }], 'shooter-outer', 0.42),
-    ...polylineToSegments([{ x: 6.24, z: -7.55 }, { x: 6.56, z: -6.15 }, { x: 6.56, z: 9.45 }, { x: 1.85, z: 12.15 }, { x: 1.85, z: 12.90 }], 'shooter-divider', 0.52),
-    ...polylineToSegments([{ x: 6.74, z: 12.25 }, { x: 6.74, z: -6.20 }, { x: 6.38, z: -7.55 }], 'shooter-inner', 0.40),
+    ...polylineToSegments([{ x: 5.65, z: -8.35 }, { x: 6.24, z: -7.55 }, { x: 6.56, z: -6.15 }, { x: 6.56, z: 9.45 }, { x: 1.85, z: 12.15 }, { x: 1.85, z: 12.90 }], 'shooter-divider', 0.52),
+    ...polylineToSegments([{ x: 6.74, z: 12.25 }, { x: 6.74, z: -6.20 }, { x: 6.38, z: -7.55 }, { x: 5.80, z: -8.35 }], 'shooter-inner', 0.40),
     ...polylineToSegments([{ x: 6.54, z: -1.05 }, { x: 5.45, z: 0.35 }], 'upper-feeder', 0.42),
     ...polylineToSegments([{ x: -5.28, z: 5.20 }, { x: -5.28, z: 8.20 }, { x: -3.20, z: 9.60 }], 'left-inlane-rail', 0.46),
     ...polylineToSegments([{ x: 5.28, z: 5.20 }, { x: 5.28, z: 8.20 }, { x: 3.20, z: 9.60 }], 'right-inlane-rail', 0.46),
@@ -112,7 +109,9 @@ export function createTableGeometry() {
     ...polylineToSegments(sampleEllipticalArc(-2.05, -5.00, 0.96, 0.90, 0.12, Math.PI - 0.12, 10), 'scoop-hood', 0.36),
   ];
 
-  const oneWayGates = [{ id: 'shooter-exit-gate', ax: 6.32, az: -7.45, bx: 7.86, bz: -7.55, allowNx: -0.06, allowNz: -0.998 }];
+  // Angled one-way gate at shooter throat: weak plunges roll cleanly back down to plunger;
+  // launched balls clearing the gate enter play and any bounce back slides smoothly down-left!
+  const oneWayGates = [{ id: 'shooter-exit-gate', ax: 5.65, az: -8.35, bx: 6.95, bz: -10.25, allowNx: -0.825, allowNz: -0.565 }];
 
   const slingshots = [
     {
@@ -183,15 +182,15 @@ export function createTableGeometry() {
   const spinner = { id: 'orbit-spinner', x: -5.95, z: -3.10, halfWidth: 0.55 };
   const lockScoop = { id: 'orrery-lock-scoop', x: -2.05, z: -4.85, captureRadius: 0.74, ejectVx: 4.6, ejectVz: 13.5, orreryCenter: { x: -2.05, y: 2.15, z: -5.55 } };
 
-  // Smooth wide-radius elevated Sky-Ramps (strictly within x in [-5.78, +5.76]: zero fold, zero wall clip!)
+  // Smooth wide-radius elevated Sky-Ramps (crests soar cleanly below DMD; return rails stay inside [-5.78, +5.76]!)
   const leftRampSpline = buildRampSpline([
     { x: -4.45, y: 0.43, z: -4.05 },
-    { x: -4.40, y: 1.15, z: -6.45 },
-    { x: -3.65, y: 1.95, z: -8.75 },
-    { x: -3.35, y: 2.48, z: -10.25 },
-    { x: -4.55, y: 2.60, z: -10.70 },
-    { x: -5.65, y: 2.38, z: -9.45 },
-    { x: -5.78, y: 1.92, z: -5.20 },
+    { x: -4.40, y: 1.22, z: -6.25 },
+    { x: -3.72, y: 2.08, z: -8.30 },
+    { x: -3.45, y: 2.60, z: -9.65 },
+    { x: -4.55, y: 2.72, z: -10.05 },
+    { x: -5.62, y: 2.46, z: -8.95 },
+    { x: -5.78, y: 1.94, z: -5.00 },
     { x: -5.72, y: 1.38, z: 0.40 },
     { x: -5.05, y: 0.80, z: 4.65 },
     { x: -4.60, y: 0.43, z: 6.45 },
@@ -199,12 +198,12 @@ export function createTableGeometry() {
 
   const rightRampSpline = buildRampSpline([
     { x: 4.30, y: 0.43, z: -3.95 },
-    { x: 4.30, y: 1.18, z: -6.40 },
-    { x: 3.55, y: 2.00, z: -8.70 },
-    { x: 3.25, y: 2.55, z: -10.25 },
-    { x: 4.50, y: 2.68, z: -10.70 },
-    { x: 5.62, y: 2.42, z: -9.40 },
-    { x: 5.76, y: 1.92, z: -4.90 },
+    { x: 4.30, y: 1.25, z: -6.20 },
+    { x: 3.62, y: 2.12, z: -8.25 },
+    { x: 3.35, y: 2.66, z: -9.65 },
+    { x: 4.50, y: 2.78, z: -10.05 },
+    { x: 5.60, y: 2.48, z: -8.90 },
+    { x: 5.76, y: 1.94, z: -4.75 },
     { x: 5.68, y: 1.36, z: 0.55 },
     { x: 5.02, y: 0.78, z: 4.65 },
     { x: 4.60, y: 0.43, z: 6.45 },

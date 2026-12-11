@@ -1,15 +1,4 @@
-/**
- * Chrono-Brass: Solaris Orrery 3D — Deep Observatory Pinball Ruleset
- * Progression loops:
- *   - Skill Shot (flashing top S-O-L lane on plunge) & flipper Lane Change
- *   - 2X -> 4X -> 6X -> 8X Playfield Multiplier ladder
- *   - SOLARIS 7-Letter celestial progression -> Solar Super Bonus
- *   - 4 Planetary Drop Targets (I-II-III-IV) -> Lights Orrery Lock & Multiplier
- *   - Orrery Lock Scoop (Lock 1 -> Lock 2 -> 3-BALL ECLIPSE MULTIBALL w/ Jackpots!)
- *   - Dual Sky-Ramp Combo chain (Eclipse <-> Solstice) with escalating multipliers
- *   - Solar Surge vs Bank risk-reward overdrive mode (B key)
- *   - Timewarden Ball Save, Left Outlane Solar Kickback, End-of-Ball Bonus & High Score
- */
+// Chrono-Brass: Solaris Orrery 3D — Deep Observatory Pinball Ruleset & Simulation-Clock Scheduler
 
 const HIGH_SCORE_KEY = 'chrono_brass_solaris_orrery_3d_hi_v3';
 const SOLARIS_WORD = 'SOLARIS';
@@ -18,24 +7,17 @@ const MULTIPLIER_STEPS = [1, 2, 4, 6, 8];
 export class OrreryRulesEngine {
   constructor(listeners = {}) {
     this.listeners = listeners;
-    this._pendingTimers = [];
+    this._simTasks = [];
     this.highScore = this._loadHighScore();
     this.resetGame();
   }
 
-  _schedule(fn, ms) {
-    const id = setTimeout(() => {
-      const idx = this._pendingTimers.indexOf(id);
-      if (idx >= 0) this._pendingTimers.splice(idx, 1);
-      fn();
-    }, ms);
-    this._pendingTimers.push(id);
-    return id;
+  _scheduleSim(delaySec, fn) {
+    this._simTasks.push({ delay: delaySec, fn });
   }
 
-  _clearPendingTimers() {
-    for (const id of this._pendingTimers) clearTimeout(id);
-    this._pendingTimers.length = 0;
+  _clearSimTasks() {
+    this._simTasks.length = 0;
   }
 
   _loadHighScore() {
@@ -51,15 +33,11 @@ export class OrreryRulesEngine {
   _saveHighScore(score) {
     if (score <= this.highScore) return;
     this.highScore = score;
-    try {
-      window.localStorage.setItem(HIGH_SCORE_KEY, String(score));
-    } catch {
-      // Ignore private-mode storage restrictions
-    }
+    try { window.localStorage.setItem(HIGH_SCORE_KEY, String(score)); } catch {}
   }
 
   resetGame() {
-    this._clearPendingTimers();
+    this._clearSimTasks();
     this.phase = 'playing'; // 'playing' | 'ball_bonus' | 'game_over'
     this.score = 0;
     this.ballNumber = 1;
@@ -71,69 +49,65 @@ export class OrreryRulesEngine {
     this.dropsCleared = [false, false, false, false];
     this.dropBanksCompleted = 0;
 
-    // Lock & 3-Ball Eclipse Multiball
-    this.lockLit = true; // First lock open via scoop or drop targets for exciting early chase
+    this.lockLit = true;
     this.lockedBalls = 0;
     this.multiballActive = false;
     this.multiballJackpots = 0;
 
-    // Sky-Ramp Combos
     this.rampComboCount = 0;
     this.rampComboTimer = 0;
     this.lastRampId = null;
 
-    // Skill Shot, Ball Save & Solar Kickback
     this.skillShotActive = true;
-    this.skillShotLane = 1; // 0:S, 1:O, 2:L
+    this.skillShotLane = 1;
     this.skillShotBlink = 0;
     this.ballSaveTimer = 0;
     this.kickbackLit = true;
 
-    // Bank vs Surge Risk-Reward Mode
     this.surgeActive = false;
     this.surgeBank = 0;
 
-    // Per-ball & total telemetry for End-of-Ball Bonus breakdown
-    this.ballStats = this._emptyBallStats();
-    this.totalStats = this._emptyBallStats();
+    this.ballStats = this._emptyStats();
+    this.totalStats = this._emptyStats();
     this.lastBonusSummary = null;
 
-    // Live DMD callout queue
     this.calloutText = 'SOLARIS ORRERY 3D';
-    this.calloutSub = 'HOLD SPACE TO LAUNCH · AIM LIT LANE';
+    this.calloutSub = 'HOLD SPACE TO LAUNCH · AIM LIT TOP LANE';
     this.calloutTimer = 0;
     this.calloutPriority = 0;
     this.lightShowTimer = 0;
   }
 
-  _emptyBallStats() {
-    return {
-      bumperHits: 0,
-      rampsCompleted: 0,
-      maxCombo: 0,
-      dropTargets: 0,
-      orreryLocks: 0,
-      jackpots: 0,
-      spinTicks: 0,
-    };
+  _emptyStats() {
+    return { bumperHits: 0, rampsCompleted: 0, maxCombo: 0, dropTargets: 0, orreryLocks: 0, jackpots: 0, spinTicks: 0 };
   }
 
   get multiplier() {
     return MULTIPLIER_STEPS[this.multiplierIdx] || 1;
   }
 
+  // Honest scoring: in Surge mode, 30% credits immediately + 150% enters volatile pool (1.8x if banked, pool lost on unsaved drain!)
   addScore(basePoints, allowSurge = true) {
+    if (this.phase !== 'playing') return { immediate: 0, surgeAdded: 0, awarded: 0 };
     const mult = this.multiplier * (this.multiballActive ? 2 : 1);
     const awarded = Math.round(basePoints * mult);
+    let immediate = awarded;
+    let surgeAdded = 0;
     if (this.surgeActive && allowSurge) {
-      // Surge mode channels 1.6x points into a volatile pool that pays big when banked!
-      this.surgeBank += Math.round(awarded * 1.6);
-      this.score += Math.round(awarded * 0.65);
+      immediate = Math.round(awarded * 0.30);
+      surgeAdded = Math.round(awarded * 1.50);
+      this.surgeBank += surgeAdded;
+      this.score += immediate;
     } else {
-      this.score += awarded;
+      this.score += immediate;
     }
     this._saveHighScore(this.score);
-    return awarded;
+    return { immediate, surgeAdded, awarded };
+  }
+
+  _fmtAward(res) {
+    if (res.surgeAdded > 0) return `+${res.immediate.toLocaleString()} (+${res.surgeAdded.toLocaleString()} SURGE)`;
+    return `+${res.immediate.toLocaleString()}`;
   }
 
   pushCallout(text, sub = '', duration = 2.4, priority = 1) {
@@ -145,25 +119,25 @@ export class OrreryRulesEngine {
   }
 
   update(dt) {
-    if (this.ballSaveTimer > 0) {
-      this.ballSaveTimer = Math.max(0, this.ballSaveTimer - dt);
+    if (this.phase !== 'playing') return;
+    // Advance simulation-clock delayed tasks (pauses automatically when game is paused or Rules open!)
+    for (let i = this._simTasks.length - 1; i >= 0; i--) {
+      this._simTasks[i].delay -= dt;
+      if (this._simTasks[i].delay <= 0) {
+        const task = this._simTasks.splice(i, 1)[0];
+        task.fn();
+      }
     }
+    if (this.ballSaveTimer > 0) this.ballSaveTimer = Math.max(0, this.ballSaveTimer - dt);
     if (this.rampComboTimer > 0) {
       this.rampComboTimer = Math.max(0, this.rampComboTimer - dt);
-      if (this.rampComboTimer === 0) {
-        this.rampComboCount = 0;
-        this.lastRampId = null;
-      }
+      if (this.rampComboTimer === 0) { this.rampComboCount = 0; this.lastRampId = null; }
     }
     if (this.calloutTimer > 0) {
       this.calloutTimer = Math.max(0, this.calloutTimer - dt);
-      if (this.calloutTimer === 0) {
-        this.calloutPriority = 0;
-      }
+      if (this.calloutTimer === 0) this.calloutPriority = 0;
     }
-    if (this.lightShowTimer > 0) {
-      this.lightShowTimer = Math.max(0, this.lightShowTimer - dt);
-    }
+    if (this.lightShowTimer > 0) this.lightShowTimer = Math.max(0, this.lightShowTimer - dt);
     if (this.skillShotActive) {
       this.skillShotBlink += dt;
       if (this.skillShotBlink >= 1.05) {
@@ -174,17 +148,18 @@ export class OrreryRulesEngine {
   }
 
   onPlungerLaunch(pull) {
+    if (this.phase !== 'playing') return;
     this.ballSaveTimer = Math.max(this.ballSaveTimer, 11.0);
     this.pushCallout(
       pull > 0.88 ? 'FULL ORBIT LAUNCH!' : 'SKILL SHOT ARMED',
-      'HIT FLASHING TOP LANE FOR +30,000',
+      'HIT FLASHING TOP S-O-L LANE FOR +30,000 & 2X',
       2.2,
       1
     );
   }
 
-  // Flipper Lane Change: shifts top S-O-L lights left or right like real Williams/Bally machines
   cycleTopLanes(side) {
+    if (this.phase !== 'playing') return;
     if (side === 'left') {
       this.topLanes = [this.topLanes[1], this.topLanes[2], this.topLanes[0]];
     } else {
@@ -196,51 +171,50 @@ export class OrreryRulesEngine {
     if (this.phase !== 'playing') return;
     if (!this.surgeActive) {
       this.surgeActive = true;
-      this.pushCallout('SOLAR SURGE ACTIVE!', 'HIT SKY-RAMP OR LOCK TO BANK 1.6X POOL', 2.4, 2);
+      this.pushCallout('SOLAR SURGE ACTIVE!', '30% NOW + 150% POOL · BANK ON RAMP/LOCK OR LOSE ON DRAIN', 2.6, 2);
       if (this.listeners.onSurgeToggle) this.listeners.onSurgeToggle(true);
     } else {
-      this.bankSurgePool('MANUAL BANK');
+      this.bankSurgePool('SURGE BANKED!');
     }
   }
 
   bankSurgePool(reason = 'SURGE BANKED!') {
-    if (!this.surgeActive && this.surgeBank <= 0) return 0;
+    if (this.phase !== 'playing' || (!this.surgeActive && this.surgeBank <= 0)) return 0;
     const payout = this.surgeBank;
     this.surgeActive = false;
     this.surgeBank = 0;
     if (payout > 0) {
       this.score += payout;
       this._saveHighScore(this.score);
-      this.pushCallout(`${reason} +${payout.toLocaleString()}`, 'SOLAR CAPACITOR SECURED', 2.6, 3);
+      this.pushCallout(`${reason} +${payout.toLocaleString()}`, 'SOLAR CAPACITOR SECURED!', 2.6, 3);
       if (this.listeners.onEvent) this.listeners.onEvent('surge-bank', payout);
+    } else {
+      this.pushCallout('SOLAR SURGE DISENGAGED', 'STANDARD 100% DIRECT SCORING', 1.6, 1);
     }
     return payout;
   }
 
   _advanceSolarisLetter(physics = null) {
     const idx = this.solarisLit.indexOf(false);
-    if (idx >= 0) {
-      this.solarisLit[idx] = true;
-      const ch = SOLARIS_WORD[idx];
-      if (!this.solarisLit.includes(false)) {
-        // Completed full SOLARIS celestial word -> advances Multiplier + locks a Planet!
-        this.solarisCycles += 1;
-        this.solarisLit.fill(false);
-        this.kickbackLit = true;
-        this.lockLit = true;
-        this._advanceMultiplier();
-        const bonus = this.addScore(35000, false);
-        this.lightShowTimer = 2.6;
-        if (physics && !this.multiballActive) {
-          this._creditPlanetLock(physics, 'SOLARIS ALIGNMENT');
-        } else {
-          this.pushCallout(`SOLARIS COMPLETE! +${bonus.toLocaleString()}`, 'MULTIPLIER UP · LOCK & KICKBACK LIT', 3.0, 4);
-        }
-        if (this.listeners.onEvent) this.listeners.onEvent('solaris-complete', bonus);
+    if (idx < 0) return null;
+    this.solarisLit[idx] = true;
+    const ch = SOLARIS_WORD[idx];
+    if (!this.solarisLit.includes(false)) {
+      this.solarisCycles += 1;
+      this.solarisLit.fill(false);
+      this.kickbackLit = true;
+      this.lockLit = true;
+      this._advanceMultiplier();
+      const res = this.addScore(35000, false);
+      this.lightShowTimer = 2.6;
+      if (physics && !this.multiballActive) {
+        this._creditPlanetLock(physics, 'SOLARIS ALIGNMENT');
+      } else {
+        this.pushCallout(`SOLARIS COMPLETE! ${this._fmtAward(res)}`, 'MULTIPLIER UP · LOCK & KICKBACK LIT', 3.0, 4);
       }
-      return ch;
+      if (this.listeners.onEvent) this.listeners.onEvent('solaris-complete', res.immediate);
     }
-    return null;
+    return ch;
   }
 
   _creditPlanetLock(physics, sourceLabel = 'PLANET LOCKED') {
@@ -252,23 +226,23 @@ export class OrreryRulesEngine {
       this.lockLit = false;
       this.multiballActive = true;
       this.ballSaveTimer = Math.max(this.ballSaveTimer, 14.0);
-      const pts = this.addScore(35000, false);
+      const res = this.addScore(35000, false);
       this.lightShowTimer = 4.5;
       this.pushCallout(
         'ECLIPSE MULTIBALL!',
-        `3-BALL CHAOS · 2X ALL SCORES · +${pts.toLocaleString()}`,
+        `3-BALL CHAOS · 2X ALL SCORES · ${this._fmtAward(res)}`,
         4.2,
         5
       );
       if (this.listeners.onMultiballStart) this.listeners.onMultiballStart();
-      this._schedule(() => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); }, 350);
-      this._schedule(() => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); }, 780);
+      this._scheduleSim(0.35, () => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); });
+      this._scheduleSim(0.78, () => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); });
       return true;
     }
-    const pts = this.addScore(18000);
+    const res = this.addScore(18000, false);
     this.lightShowTimer = 2.0;
     this.pushCallout(
-      `${sourceLabel} ${this.lockedBalls}/2! +${pts.toLocaleString()}`,
+      `${sourceLabel} ${this.lockedBalls}/2! ${this._fmtAward(res)}`,
       'LOCK ONE MORE FOR 3-BALL ECLIPSE MULTIBALL!',
       2.8,
       4
@@ -286,39 +260,44 @@ export class OrreryRulesEngine {
   }
 
   onBumperHit(bumper, physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.skillShotActive = false;
     this.ballStats.bumperHits += 1;
     this.totalStats.bumperHits += 1;
-    const pts = this.addScore(bumper.points + (this.multiballActive ? 1500 : 0));
+    const res = this.addScore(bumper.points + (this.multiballActive ? 1500 : 0));
     if (this.ballStats.bumperHits % 5 === 0) {
       this._advanceSolarisLetter(physics);
-      this.pushCallout(`${bumper.label} SUPER BUMPER!`, `SOLARIS LETTER LIT · +${pts.toLocaleString()}`, 1.8, 1);
+      this.pushCallout(`${bumper.label} SUPER BUMPER!`, `SOLARIS LETTER LIT · ${this._fmtAward(res)}`, 1.8, 1);
     } else {
-      this.pushCallout(`${bumper.label} POP +${pts.toLocaleString()}`, `MULTIPLIER ${this.multiplier}X`, 1.1, 0);
+      this.pushCallout(`${bumper.label} POP ${this._fmtAward(res)}`, `MULTIPLIER ${this.multiplier}X`, 1.1, 0);
     }
   }
 
-  onSlingshotHit() {
+  onSlingshotHit(physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.skillShotActive = false;
     this.addScore(450);
   }
 
-  onSpinnerTick() {
+  onSpinnerTick(physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.ballStats.spinTicks += 1;
     this.totalStats.spinTicks += 1;
     this.addScore(650);
   }
 
-  onRollover(ro) {
+  onRollover(ro, physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     if (ro.group === 'top') {
       const idx = ro.letter === 'S' ? 0 : ro.letter === 'O' ? 1 : 2;
       if (this.skillShotActive && idx === this.skillShotLane) {
         this.skillShotActive = false;
+        // Pay Skill Shot at current multiplier BEFORE stepping up, so opening plunge pays exact +30,000!
+        const res = this.addScore(30000, false);
         this._advanceMultiplier();
-        const pts = this.addScore(30000, false);
         this.lightShowTimer = 2.0;
-        this.pushCallout(`SKILL SHOT! +${pts.toLocaleString()}`, `MULTIPLIER NOW ${this.multiplier}X!`, 2.6, 3);
-        if (this.listeners.onEvent) this.listeners.onEvent('skill-shot', pts);
+        this.pushCallout(`SKILL SHOT! ${this._fmtAward(res)}`, `MULTIPLIER ADVANCED TO ${this.multiplier}X!`, 2.6, 3);
+        if (this.listeners.onEvent) this.listeners.onEvent('skill-shot', res.immediate);
       } else {
         this.skillShotActive = false;
         this.addScore(2500);
@@ -327,10 +306,10 @@ export class OrreryRulesEngine {
       if (this.topLanes.every(Boolean)) {
         this.topLanes = [false, false, false];
         const stepped = this._advanceMultiplier();
-        const bonus = this.addScore(stepped ? 12000 : 25000);
+        const res = this.addScore(stepped ? 12000 : 25000);
         this.pushCallout(
-          stepped ? `MULTIPLIER ${this.multiplier}X!` : `MAX 8X OVERDRIVE!`,
-          `S-O-L LANES CLEARED +${bonus.toLocaleString()}`,
+          stepped ? `MULTIPLIER ${this.multiplier}X!` : 'MAX 8X OVERDRIVE!',
+          `S-O-L LANES CLEARED ${this._fmtAward(res)}`,
           2.4,
           2
         );
@@ -344,11 +323,12 @@ export class OrreryRulesEngine {
   }
 
   onDropTargetHit(target, idx, physics) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.skillShotActive = false;
     this.dropsCleared[idx] = true;
     this.ballStats.dropTargets += 1;
     this.totalStats.dropTargets += 1;
-    const pts = this.addScore(4500);
+    const res = this.addScore(4500);
     this._advanceSolarisLetter(physics);
 
     if (this.dropsCleared.every(Boolean)) {
@@ -357,19 +337,19 @@ export class OrreryRulesEngine {
       this.lockLit = true;
       this.kickbackLit = true;
       this._advanceMultiplier();
-      const bankPts = this.addScore(25000);
+      const bankRes = this.addScore(25000, false);
       this.lightShowTimer = 2.2;
       if (!this.multiballActive) {
         this._creditPlanetLock(physics, 'PLANET BANK LOCK');
       } else {
-        this.pushCallout(`PLANETARY BANK CLEARED! +${bankPts.toLocaleString()}`, 'MULTIPLIER UP · KICKBACK LIT!', 2.8, 3);
+        this.pushCallout(`PLANETARY BANK CLEARED! ${this._fmtAward(bankRes)}`, 'MULTIPLIER UP · KICKBACK LIT!', 2.8, 3);
       }
-      this._schedule(() => physics.resetDropTargets(), 650);
-      if (this.listeners.onEvent) this.listeners.onEvent('drop-bank-clear', bankPts);
+      this._scheduleSim(0.65, () => physics.resetDropTargets());
+      if (this.listeners.onEvent) this.listeners.onEvent('drop-bank-clear', bankRes.immediate);
     } else {
       const remaining = this.dropsCleared.filter((v) => !v).length;
       this.pushCallout(
-        `${target.planet} TARGET ${target.numeral} +${pts.toLocaleString()}`,
+        `${target.planet} TARGET ${target.numeral} ${this._fmtAward(res)}`,
         `${remaining} REMAINING FOR PLANET LOCK`,
         1.7,
         1
@@ -377,12 +357,14 @@ export class OrreryRulesEngine {
     }
   }
 
-  onRampEnter(ramp) {
+  onRampEnter(ramp, physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.skillShotActive = false;
     this.pushCallout(`${ramp.name}`, 'CLIMBING CELESTIAL GLASS ARC...', 1.4, 1);
   }
 
   onRampComplete(ramp, physics = null) {
+    if (this.phase !== 'playing' || physics?.tilted) return;
     this.ballStats.rampsCompleted += 1;
     this.totalStats.rampsCompleted += 1;
     const isCrossCombo = this.rampComboTimer > 0 && this.lastRampId && this.lastRampId !== ramp.id;
@@ -395,87 +377,85 @@ export class OrreryRulesEngine {
     this._advanceSolarisLetter(physics);
     this.lockLit = true;
 
-    // Bank Surge pool automatically on a clean Sky-Ramp completion!
-    if (this.surgeActive && this.surgeBank > 0) {
-      this.bankSurgePool('SKY-RAMP SURGE BANK!');
-    }
+    if (this.surgeActive && this.surgeBank > 0) this.bankSurgePool('SKY-RAMP SURGE BANK!');
 
     if (this.multiballActive) {
       this.multiballJackpots += 1;
       this.ballStats.jackpots += 1;
       this.totalStats.jackpots += 1;
       const isSuper = this.multiballJackpots % 3 === 0;
-      const base = isSuper ? 50000 : 25000;
-      const pts = this.addScore(base, false);
+      const res = this.addScore(isSuper ? 50000 : 25000, false);
       this.lightShowTimer = 2.8;
       this.pushCallout(
-        isSuper ? `SUPER JACKPOT! +${pts.toLocaleString()}` : `ECLIPSE JACKPOT! +${pts.toLocaleString()}`,
+        isSuper ? `SUPER JACKPOT! ${this._fmtAward(res)}` : `ECLIPSE JACKPOT! ${this._fmtAward(res)}`,
         `${ramp.name} · MULTIBALL 2X ACTIVE`,
         2.8,
         4
       );
-      if (this.listeners.onEvent) this.listeners.onEvent(isSuper ? 'super-jackpot' : 'jackpot', pts);
+      if (this.listeners.onEvent) this.listeners.onEvent(isSuper ? 'super-jackpot' : 'jackpot', res.immediate);
       return;
     }
 
     const base = 12000 + this.rampComboCount * 6000 + (isCrossCombo ? 5000 : 0);
-    const pts = this.addScore(base);
+    const res = this.addScore(base);
     this.lightShowTimer = 1.6;
     this.pushCallout(
-      `SKY-RAMP COMBO x${this.rampComboCount} · +${pts.toLocaleString()}`,
+      `SKY-RAMP COMBO x${this.rampComboCount} · ${this._fmtAward(res)}`,
       isCrossCombo ? 'CROSS-ORBIT BONUS · ORRERY LOCK LIT!' : `${ramp.name} COMPLETE!`,
       2.6,
       3
     );
-    if (this.listeners.onEvent) this.listeners.onEvent('ramp-complete', pts);
+    if (this.listeners.onEvent) this.listeners.onEvent('ramp-complete', res.immediate);
   }
 
   onScoopCapture(physics) {
+    if (this.phase !== 'playing' || physics?.tilted) return 'eject';
     this.skillShotActive = false;
-    if (this.surgeActive && this.surgeBank > 0) {
-      this.bankSurgePool('VAULT SURGE BANK!');
-    }
+    if (this.surgeActive && this.surgeBank > 0) this.bankSurgePool('VAULT SURGE BANK!');
 
     if (this.multiballActive) {
-      const pts = this.addScore(30000, false);
+      const res = this.addScore(30000, false);
       this.lightShowTimer = 2.0;
-      this.pushCallout(`ORRERY VAULT +${pts.toLocaleString()}`, 'SHOOT SKY-RAMPS FOR SUPER JACKPOT!', 2.4, 3);
+      this.pushCallout(`ORRERY VAULT ${this._fmtAward(res)}`, 'SHOOT SKY-RAMPS FOR SUPER JACKPOT!', 2.4, 3);
+      if (this.listeners.onEvent) this.listeners.onEvent('scoop-bonus', res.immediate);
       return 'eject';
     }
-
     if (this.lockLit) {
       this._creditPlanetLock(physics, 'PLANET LOCKED');
       return 'eject';
     }
-
-    const pts = this.addScore(8000);
+    const res = this.addScore(8000);
     this.lockLit = true;
-    this.pushCallout(`ORRERY SCOOP +${pts.toLocaleString()}`, 'LOCK NOW LIT!', 2.0, 2);
+    this.pushCallout(`ORRERY SCOOP ${this._fmtAward(res)}`, 'LOCK NOW LIT!', 2.0, 2);
+    if (this.listeners.onEvent) this.listeners.onEvent('scoop-bonus', res.immediate);
     return 'eject';
   }
 
-  shouldKickback() {
-    return this.kickbackLit;
+  shouldKickback(physics = null) {
+    return this.kickbackLit && this.phase === 'playing' && !physics?.tilted;
   }
 
   onKickbackFire() {
+    if (this.phase !== 'playing') return;
     this.kickbackLit = false;
-    const pts = this.addScore(6500);
-    this.pushCallout(`SOLAR KICKBACK! +${pts.toLocaleString()}`, 'OUTLANE SAVED · CLEAR TARGETS TO RELIGHT', 2.2, 3);
+    const res = this.addScore(6500);
+    this.pushCallout(`SOLAR KICKBACK! ${this._fmtAward(res)}`, 'OUTLANE SAVED · CLEAR TARGETS TO RELIGHT', 2.2, 3);
   }
 
   onTilt() {
     this.surgeActive = false;
     this.surgeBank = 0;
-    this.pushCallout('TILT! PLUMB-BOB TRIPPED', 'FLIPPERS LOCKED FOR CURRENT BALL', 3.5, 5);
+    this.pushCallout('TILT! PLUMB-BOB TRIPPED', 'FLIPPERS & SCORING LOCKED FOR CURRENT BALL', 3.5, 5);
   }
 
   onTiltWarning(count) {
     this.pushCallout(`DANGER! WARNING ${count}`, 'EASY ON THE CABINET NUDGE', 1.8, 3);
   }
 
-  onBallDrain(physics) {
-    // Still have live balls on table (Multiball continuing)
+  // Atomic single-frame drain handler: resolves 1 or multiple simultaneous drains in exactly one transition!
+  onBallsDrained(_drainedBalls, physics) {
+    if (this.phase !== 'playing') return 'ignored';
+
     if (physics.balls.length > 0) {
       if (this.multiballActive && physics.balls.length === 1) {
         this.multiballActive = false;
@@ -485,34 +465,37 @@ export class OrreryRulesEngine {
       return 'continue';
     }
 
-    // Timewarden Ball Save rescue!
+    // Timewarden Ball Save rescue (atomic — never overridden by a second drain in the same frame!)
     if (this.ballSaveTimer > 0 && !physics.tilted) {
       this.ballSaveTimer = 0;
+      this.multiballActive = false;
+      this.lockLit = true;
+      this._clearSimTasks();
       this.pushCallout('BALL SAVED!', 'TIMEWARDEN RESCUE · AUTO-LAUNCHING', 2.6, 4);
       if (this.listeners.onEvent) this.listeners.onEvent('ball-save', 0);
-      this._schedule(() => {
-        if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.84);
-      }, 450);
+      this._scheduleSim(0.45, () => {
+        if (this.phase === 'playing' && physics.balls.length === 0) physics.spawnAutoLaunchedBall(0.84);
+      });
       return 'saved';
     }
 
-    // Surge risk penalty on drain
-    if (this.surgeActive && this.surgeBank > 0) {
-      const salvaged = Math.round(this.surgeBank * 0.5);
-      this.score += salvaged;
-      this._saveHighScore(this.score);
-      this.surgeActive = false;
-      this.surgeBank = 0;
-    }
+    // True high-risk Surge penalty: unsaved drain forfeits 100% of unbanked Surge pool!
+    const lostSurge = this.surgeActive ? this.surgeBank : 0;
+    this.surgeActive = false;
+    this.surgeBank = 0;
+    this.multiballActive = false;
+    this._clearSimTasks();
+    physics.spinnerOmega = 0; // Freeze residual spinner ticks so displayed final score never drifts!
 
-    // Compute End-of-Ball Bonus with 100% exact transparent arithmetic (no hidden constant!)
     const tilted = physics.tilted;
     const s = this.ballStats;
-    const bumperBonus = s.bumperHits * 1000;
-    const rampBonus = s.rampsCompleted * 8500;
-    const dropBonus = s.dropTargets * 3500;
-    const lockBonus = s.orreryLocks * 10000 + s.jackpots * 15000;
-    const baseBonus = tilted ? 0 : bumperBonus + rampBonus + dropBonus + lockBonus;
+    const baseBonus = tilted ? 0 : (
+      s.bumperHits * 1000 +
+      s.rampsCompleted * 8500 +
+      s.dropTargets * 3500 +
+      s.orreryLocks * 10000 +
+      s.jackpots * 15000
+    );
     const bonusMult = tilted ? 1 : this.multiplier;
     const totalBonus = baseBonus * bonusMult;
 
@@ -525,6 +508,7 @@ export class OrreryRulesEngine {
       ballNumber: this.ballNumber,
       maxBalls: this.maxBalls,
       tilted,
+      lostSurge,
       bumperHits: s.bumperHits,
       rampsCompleted: s.rampsCompleted,
       maxCombo: s.maxCombo,
@@ -550,6 +534,10 @@ export class OrreryRulesEngine {
     return isGameOver ? 'game_over' : 'ball_bonus';
   }
 
+  onBallDrain(physics) {
+    return this.onBallsDrained([], physics);
+  }
+
   advanceToNextBall(physics) {
     if (this.phase === 'game_over') {
       this.resetGame();
@@ -560,11 +548,14 @@ export class OrreryRulesEngine {
     }
     if (this.phase !== 'ball_bonus') return 'noop';
 
-    this._clearPendingTimers();
+    this._clearSimTasks();
     this.ballNumber += 1;
     this.phase = 'playing';
     this.multiplierIdx = 0;
     this.topLanes = [false, false, false];
+    this.dropsCleared = [false, false, false, false];
+    this.multiballActive = false;
+    this.lockLit = true;
     this.rampComboCount = 0;
     this.rampComboTimer = 0;
     this.lastRampId = null;
@@ -572,7 +563,7 @@ export class OrreryRulesEngine {
     this.kickbackLit = true;
     this.surgeActive = false;
     this.surgeBank = 0;
-    this.ballStats = this._emptyBallStats();
+    this.ballStats = this._emptyStats();
     this.lastBonusSummary = null;
 
     physics.resetTableObjects();
