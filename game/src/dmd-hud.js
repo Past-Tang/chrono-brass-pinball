@@ -118,7 +118,7 @@ export class AmberDmdHud {
         </div>
         <div class="modal-card">
           <h4>SKILL SHOT &amp; 8× MULTIPLIER</h4>
-          <p>Pull plunger into the cyan <strong>72–86% zone</strong> to drop into the pulsing top <strong>S-O-L Lane</strong> for <strong>+30,000</strong> and immediate multiplier advance (<strong>2× → 4× → 6× → 8×</strong>).</p>
+          <p>Pull plunger into the cyan <strong>74–86% zone</strong> to drop into the pulsing top <strong>S-O-L Lane</strong> for <strong>+30,000</strong> and immediate multiplier advance (<strong>2× → 4× → 6× → 8×</strong>).</p>
         </div>
         <div class="modal-card">
           <h4>SOLAR SURGE [B] RISK-REWARD</h4>
@@ -203,8 +203,7 @@ export class AmberDmdHud {
       this.el.surgeBadge.textContent = 'BALL BONUS';
       this.el.surgeBadge.className = 'dmd-chip is-surge';
     } else if (rules.multiballActive) {
-      const liveBalls = Math.max(2, physics.balls.length);
-      this.el.surgeBadge.textContent = `${liveBalls}-BALL`;
+      this.el.surgeBadge.textContent = physics.balls.length >= 2 ? `${physics.balls.length}-BALL` : 'ECLIPSE';
       this.el.surgeBadge.className = 'dmd-chip is-hot';
     } else if (rules.surgeActive) {
       this.el.surgeBadge.textContent = `SURGE +${rules.surgeBank.toLocaleString()}`;
@@ -234,7 +233,7 @@ export class AmberDmdHud {
         subMsg = 'SHOOT SKY-RAMPS FOR JACKPOT · 2X ALL SCORES';
       } else if (physics.hasBallInShooter()) {
         mainMsg = 'BALL READY IN PLUNGER';
-        subMsg = 'PULL 72-86% FOR SKILL SHOT (+30,000)';
+        subMsg = 'PULL 74-86% FOR SKILL SHOT (+30,000)';
       } else if (rules.rampComboCount > 0) {
         mainMsg = `SKY-RAMP COMBO x${rules.rampComboCount}`;
         subMsg = 'CHAIN OPPOSITE SKY-RAMP FOR CROSS-ORBIT BONUS!';

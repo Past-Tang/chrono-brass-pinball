@@ -12,12 +12,19 @@ export class OrreryRulesEngine {
     this.resetGame();
   }
 
-  _scheduleSim(delaySec, fn) {
-    this._simTasks.push({ delay: delaySec, fn });
+  _scheduleSim(delaySec, fn, tag = 'general') {
+    this._simTasks.push({ delay: delaySec, fn, tag });
   }
 
-  _clearSimTasks() {
-    this._simTasks.length = 0;
+  _pendingSimCount(tag) {
+    let n = 0;
+    for (const t of this._simTasks) if (t.tag === tag) n++;
+    return n;
+  }
+
+  _clearSimTasks(keepTag = null) {
+    if (!keepTag) this._simTasks.length = 0;
+    else this._simTasks = this._simTasks.filter((t) => t.tag === keepTag);
   }
 
   _loadHighScore() {
@@ -235,8 +242,8 @@ export class OrreryRulesEngine {
         5
       );
       if (this.listeners.onMultiballStart) this.listeners.onMultiballStart();
-      this._scheduleSim(0.35, () => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); });
-      this._scheduleSim(0.78, () => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); });
+      this._scheduleSim(0.35, () => { if (this.phase === 'playing') physics.spawnMultiballFromScoop(-4.2, 13.8); }, 'mb-serve');
+      this._scheduleSim(0.78, () => { if (this.phase === 'playing') physics.spawnAutoLaunchedBall(0.88); }, 'mb-serve');
       return true;
     }
     const res = this.addScore(18000, false);
@@ -344,7 +351,7 @@ export class OrreryRulesEngine {
       } else {
         this.pushCallout(`PLANETARY BANK CLEARED! ${this._fmtAward(bankRes)}`, 'MULTIPLIER UP · KICKBACK LIT!', 2.8, 3);
       }
-      this._scheduleSim(0.65, () => physics.resetDropTargets());
+      this._scheduleSim(0.65, () => physics.resetDropTargets(), 'drop-reset');
       if (this.listeners.onEvent) this.listeners.onEvent('drop-bank-clear', bankRes.immediate);
     } else {
       const remaining = this.dropsCleared.filter((v) => !v).length;
@@ -457,7 +464,8 @@ export class OrreryRulesEngine {
     if (this.phase !== 'playing') return 'ignored';
 
     if (physics.balls.length > 0) {
-      if (this.multiballActive && physics.balls.length === 1) {
+      const totalActive = physics.balls.length + this._pendingSimCount('mb-serve');
+      if (this.multiballActive && totalActive <= 1) {
         this.multiballActive = false;
         this.lockLit = true;
         this.pushCallout('MULTIBALL COMPLETE', 'SINGLE BALL PLAY · LOCK RELIT!', 2.4, 3);
@@ -465,17 +473,21 @@ export class OrreryRulesEngine {
       return 'continue';
     }
 
-    // Timewarden Ball Save rescue (atomic — never overridden by a second drain in the same frame!)
+    // Timewarden Ball Save rescue (preserves pending drop-reset so cleared targets never stay stuck down!)
     if (this.ballSaveTimer > 0 && !physics.tilted) {
       this.ballSaveTimer = 0;
       this.multiballActive = false;
       this.lockLit = true;
-      this._clearSimTasks();
+      this._clearSimTasks('drop-reset');
+      if (physics.dropStates.every((d) => d.down) && this._pendingSimCount('drop-reset') === 0) {
+        physics.resetDropTargets();
+        this.dropsCleared = [false, false, false, false];
+      }
       this.pushCallout('BALL SAVED!', 'TIMEWARDEN RESCUE · AUTO-LAUNCHING', 2.6, 4);
       if (this.listeners.onEvent) this.listeners.onEvent('ball-save', 0);
       this._scheduleSim(0.45, () => {
         if (this.phase === 'playing' && physics.balls.length === 0) physics.spawnAutoLaunchedBall(0.84);
-      });
+      }, 'ball-save');
       return 'saved';
     }
 
